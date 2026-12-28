@@ -90,7 +90,8 @@ object Verdict {
         DECIDED,
     }
 
-    data class Checked(val step: Step, val outcome: Outcome, val finding: Finding? = null, val note: Note? = null)
+    /** [told] is the loss its headline tells, which a list of the steps repeats. */
+    data class Checked(val step: Step, val outcome: Outcome, val finding: Finding? = null, val note: Note? = null, val told: Double? = null)
 
     enum class Note { GATEWAY_IGNORES_PING }
 
@@ -147,8 +148,8 @@ object Verdict {
         private val out = mutableListOf<Checked>()
         private fun pass(step: Step, note: Note? = null) { out += Checked(step, Outcome.PASSED, note = note) }
         private fun skip(step: Step) { out += Checked(step, Outcome.UNMEASURED) }
-        private fun fire(step: Step, rule: Rule, domain: FaultDomain, severity: Severity, headline: String) {
-            out += Checked(step, Outcome.FIRED, Finding(rule, domain, severity, headline))
+        private fun fire(step: Step, rule: Rule, domain: FaultDomain, severity: Severity, headline: String, told: Double? = null) {
+            out += Checked(step, Outcome.FIRED, Finding(rule, domain, severity, headline), told = told)
         }
 
         fun run(judged: Boolean): List<Checked> {
@@ -213,8 +214,8 @@ object Verdict {
                 val told = toldLoss()
                 val severity = if (past(told) >= 0.2) Severity.CRIT else Severity.WARN
                 val loss = percent(told.loss)
-                return if (gatewayUnseen && !vpn) fire(Step.ISP, Rule.ISP_LOSS, FaultDomain.INTERNET, severity, "Losing $loss of packets on the way to the internet")
-                else fire(Step.ISP, Rule.ISP_LOSS, blame, severity, "Your ${if (vpn) "VPN" else "provider"} is losing $loss of packets")
+                return if (gatewayUnseen && !vpn) fire(Step.ISP, Rule.ISP_LOSS, FaultDomain.INTERNET, severity, "Losing $loss of packets on the way to the internet", told.loss)
+                else fire(Step.ISP, Rule.ISP_LOSS, blame, severity, "Your ${if (vpn) "VPN" else "provider"} is losing $loss of packets", told.loss)
             }
             pass(Step.ISP)
             val worst = worst

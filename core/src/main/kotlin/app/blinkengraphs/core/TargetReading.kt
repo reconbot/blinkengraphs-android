@@ -145,6 +145,7 @@ data class VerdictRow(val check: String, val mark: Mark, val detail: String) {
 
             val offline = state is VerdictState.Offline
             val dns = stats(Role.SYSTEM_DNS)
+            val told = walk.firstNotNullOfOrNull { it.told }?.let(::percent)
             val ignoresPing = walk.any { it.note == Verdict.Note.GATEWAY_IGNORES_PING }
             return buildList {
                 add(if (offline) VerdictRow("Connected", Mark.Fault(Severity.CRIT), "No network.") else VerdictRow("Connected", Mark.Passed, connection?.let { "$it." } ?: ""))
@@ -154,7 +155,7 @@ data class VerdictRow(val check: String, val mark: Mark, val detail: String) {
                     missing = "This connection has no router to check."))
                 add(row(setOf(Step.SIGN_IN), "No sign-in page",
                     if (findings.any { it.rule == Rule.CAPTIVE_PORTAL }) "The network answers web requests with its own page." else "A test page came back unchanged."))
-                add(row(setOf(Step.INTERNET, Step.ISP), "Internet works", "${best { it.isInternet }} lost. A fault from 5% past your router. ${about(references)}".trim()))
+                add(row(setOf(Step.INTERNET, Step.ISP), "Internet works", "${told ?: best { it.isInternet }} lost. A fault from 5% past your router. ${about(references)}".trim()))
                 add(row(setOf(Step.VERSIONS), "IPv4 and IPv6 both work",
                     "IPv4 ${best { it.isInternet && it.version == IpVersion.IP4 }} lost, IPv6 ${best { it.isInternet && it.version == IpVersion.IP6 }} lost. A fault from 50% on one.",
                     missing = "Only one of them has answered."))
