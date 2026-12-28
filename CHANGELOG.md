@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0](https://github.com/reconbot/blinkengraphs-android/compare/v0.2.0...v0.3.0) (2026-12-28)
+
+
+### Features
+
+* the debug report holds what each view shows and every lookup ([#11](https://github.com/reconbot/blinkengraphs-android/issues/11)) ([8303583](https://github.com/reconbot/blinkengraphs-android/commit/83035835a52012b5bbcc5590d2a82a653e69173d))
+
+
+### Bug Fixes
+
+* the "Internet works" step tells the loss the headline tells ([#9](https://github.com/reconbot/blinkengraphs-android/issues/9)) ([3c0786a](https://github.com/reconbot/blinkengraphs-android/commit/3c0786a8e6cc129513f2d8f4f534b566d4b65dee))
+
 ## [0.2.0](https://github.com/reconbot/blinkengraphs-android/compare/v0.1.0...v0.2.0) (2026-12-28)
 
 
