@@ -112,7 +112,7 @@ abstract class LauncherIcon : DefaultTask() {
 
 val specAssets = tasks.register<SpecAssets>("specAssets") {
     spec = rootDir.resolve("spec")
-    documents.from(rootDir.resolve("LICENSE"), rootDir.resolve("licenses/Apache-2.0.txt"), rootDir.resolve("licenses/re2j.txt"))
+    documents.from(rootDir.resolve("LICENSE"), rootDir.resolve("licenses/Apache-2.0.txt"), rootDir.resolve("licenses/re2j.txt"), rootDir.resolve("licenses/brotli.txt"))
 }
 val launcherIcon = tasks.register<LauncherIcon>("launcherIcon") { svg = rootDir.resolve("spec/brand/icon.svg") }
 androidComponents {

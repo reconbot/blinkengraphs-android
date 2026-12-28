@@ -6,6 +6,7 @@ import app.blinkengraphs.lookups.Ask
 import app.blinkengraphs.lookups.Bimi
 import app.blinkengraphs.lookups.BuiltWith
 import app.blinkengraphs.lookups.Certificate
+import app.blinkengraphs.lookups.CertificateNames
 import app.blinkengraphs.lookups.CertificateReading
 import app.blinkengraphs.lookups.Checks
 import app.blinkengraphs.lookups.DnsAnswer
@@ -261,6 +262,21 @@ object LookupSockets {
         val html = if (reply.headers["content-encoding"]?.lowercase()?.contains("gzip") == true) Web.unzip(reply.body) ?: return PageReading.Unanswered else reply.body
         val last = page.uri.host ?: host
         return PageReading.Read(BuiltWith.of(html.decodeToString(), reply.headers, reply.cookies, last), last)
+    }
+
+    // MARK: The certificate index
+
+    /** Null when the index didn't answer, or with something that isn't one. */
+    suspend fun certificateNames(zone: String): CertificateNames? = withContext(Blocking) {
+        try { CertificateNames.search(zone, Checks.certificateNamesBlocks, ::indexPart) } catch (_: IOException) { null } catch (_: CertificateNames.Damaged) { null }
+    }
+
+    private suspend fun indexPart(path: String, range: LongRange?): ByteArray {
+        val most = range?.let { (it.last - it.first + 1).toInt() } ?: CertificateNames.LIST_LIMIT
+        // A reply that reaches its limit counts as cut, so one more than is wanted.
+        val reply = Web.get(Checks.certificateNamesUrl + path, limit = most + 1, range = range).reply
+        if (reply.status != (if (range == null) 200 else 206) || reply.isCut) throw IOException("not the part asked for")
+        return reply.body
     }
 
     // MARK: Files a domain publishes

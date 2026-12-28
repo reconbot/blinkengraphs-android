@@ -83,6 +83,11 @@ object Checks {
     val registrationEndsSoonDays: Int = json["registration_ends_soon_days"].int!!
     internal val sendingServers = json["sending_servers"].items.map { Triple(it["mx"].strings, it["host"].string!!, it["ports"].items.mapNotNull { p -> p.int }) }
 
+    /** Where the certificate index is, ending in a slash (spec rules/certificate-names.md). */
+    val certificateNamesUrl: String = json["certificate_names"]["url"].string!!
+    /** The most blocks of it to open in one file. */
+    val certificateNamesBlocks: Int = json["certificate_names"]["blocks"].int!!
+
     fun timeoutMs(name: String): Int = json["timeouts_ms"][name].int!!
     fun limit(name: String): Int = json["limits"][name].int!!
 

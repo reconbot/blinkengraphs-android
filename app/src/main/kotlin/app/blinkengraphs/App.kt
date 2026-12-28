@@ -71,7 +71,7 @@ class AppModel(private val context: Context, /** False for demo data, which stan
     val defaults = Defaults(parseJson(spec("defaults.json")), parseJson(spec("check-up.json")))
     val licences: String by lazy {
         listOf(
-            "blinkengraphs" to asset("LICENSE"), "Recog, for naming services" to Recog.license, "RE2/J" to asset("re2j.txt"),
+            "blinkengraphs" to asset("LICENSE"), "Recog, for naming services" to Recog.license, "RE2/J" to asset("re2j.txt"), "Brotli" to asset("brotli.txt"),
             "Kotlin, kotlinx, AndroidX and Material Icons" to asset("Apache-2.0.txt"),
         ).joinToString("\n\n\n") { (name, text) -> "$name\n\n${text.trim()}" }
     }

@@ -305,14 +305,14 @@ fun Raw(record: String) {
     Copies(shown, Modifier.padding(start = 28.dp)) { Words(shown, Type.TINY, LocalPalette.current.weak, mono = true, anywhere = true) }
 }
 
-/** What copies a whole list, in a card's title. */
+/** What copies a whole list, in a card's title. [isCut]: there are more than the app has. */
 @Composable
-fun CopyAll(count: Int, text: () -> String) {
+fun CopyAll(count: Int, isCut: Boolean = false, text: () -> String) {
     val p = LocalPalette.current
     val context = LocalContext.current
     var copied by remember { mutableStateOf(false) }
     LaunchedEffect(copied) { if (copied) { delay(1500); copied = false } }
-    Words("$count", Type.SMALL, p.weak)
+    Words(if (isCut) "first $count" else "$count", Type.SMALL, p.weak)
     Box(Modifier.clickable(onClickLabel = "Copy all") { context.copy(text()); copied = true }.padding(horizontal = 6.dp, vertical = 8.dp)) {
         Words(if (copied) "Copied" else "Copy all", Type.SMALL, p.text, weight = FontWeight.SemiBold)
     }

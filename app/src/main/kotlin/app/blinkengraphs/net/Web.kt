@@ -22,12 +22,12 @@ object Web {
     /** No file read here comes near it. */
     const val LIMIT = 1 shl 20
 
-    /** The body of anything but a 200 is left unread. [plain]: whether `http` will do. Throws [IOException]. */
-    suspend fun get(url: String, head: Boolean = false, limit: Int = LIMIT, redirects: Int = 0, plain: Boolean = false, network: Network? = null, withinMs: Long = 15_000): Page = withContext(Blocking) {
+    /** The body of anything but a 200 is left unread, or of anything but a 206 where only [range] was asked for: the whole file can be gigabytes. [plain]: whether `http` will do. Throws [IOException]. */
+    suspend fun get(url: String, head: Boolean = false, limit: Int = LIMIT, redirects: Int = 0, plain: Boolean = false, network: Network? = null, withinMs: Long = 15_000, range: LongRange? = null): Page = withContext(Blocking) {
         val deadline = Deadline(withinMs)
         var uri = uri(url)
         for (hop in 0..redirects) {
-            val reply = exchange(uri, head, limit, plain, network, deadline)
+            val reply = exchange(uri, head, limit, plain, network, deadline, range)
             val next = reply.headers["location"]?.takeIf { hop < redirects && reply.status in setOf(301, 302, 303, 307, 308) } ?: return@withContext Page(reply, uri)
             uri = runCatching { uri.resolve(uri(next)) }.getOrElse { throw IOException("bad redirect") }
         }
@@ -39,7 +39,7 @@ object Web {
         URI(text.trim().toByteArray().joinToString("") { b -> if (b in 33..126 && b.toInt().toChar() !in "\"<>\\^`{|}") b.toInt().toChar().toString() else "%%%02X".format(b) })
     }.getOrElse { throw IOException("bad address") }
 
-    private fun exchange(uri: URI, head: Boolean, limit: Int, plain: Boolean, network: Network?, deadline: Deadline): WebReply {
+    private fun exchange(uri: URI, head: Boolean, limit: Int, plain: Boolean, network: Network?, deadline: Deadline, range: LongRange?): WebReply {
         val secure = uri.scheme.equals("https", ignoreCase = true)
         val host = uri.host?.removeSurrounding("[", "]")
         if (!(secure || (plain && uri.scheme.equals("http", ignoreCase = true))) || host.isNullOrEmpty() || host.any { it.code !in 33..126 }) throw IOException("not a web address")
@@ -53,11 +53,11 @@ object Web {
             val path = (uri.rawPath?.ifEmpty { null } ?: "/") + (uri.rawQuery?.let { "?$it" } ?: "")
             val name = Probe.bracketed(host) + if (uri.port > 0) ":${uri.port}" else ""
             socket.getOutputStream().write(
-                "${if (head) "HEAD" else "GET"} $path HTTP/1.1\r\nHost: $name\r\nUser-Agent: blinkengraphs\r\nAccept: */*\r\nAccept-Language: en\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n".toByteArray(),
+                "${if (head) "HEAD" else "GET"} $path HTTP/1.1\r\nHost: $name\r\nUser-Agent: blinkengraphs\r\nAccept: */*\r\nAccept-Language: en\r\nAccept-Encoding: identity\r\n${range?.let { "Range: bytes=${it.first}-${it.last}\r\n" }.orEmpty()}Connection: close\r\n\r\n".toByteArray(),
             )
             val buffer = ByteArray(65_536)
             try {
-                while (!reply.isComplete && !(reply.hasHeaders && reply.status != 200)) {
+                while (!reply.isComplete && !(reply.hasHeaders && reply.status != if (range == null) 200 else 206)) {
                     socket.soTimeout = wait()
                     val n = socket.getInputStream().read(buffer)
                     if (n < 0) { reply.close(); break }

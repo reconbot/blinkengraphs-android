@@ -15,6 +15,7 @@ dependencies {
     api(libs.serialization.json)
     api(libs.coroutines.core)
     implementation(libs.re2j)
+    implementation(libs.brotli)
     testImplementation(libs.junit)
 }
 

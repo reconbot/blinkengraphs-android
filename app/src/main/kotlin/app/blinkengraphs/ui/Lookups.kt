@@ -38,6 +38,7 @@ import app.blinkengraphs.core.Snapshot
 import app.blinkengraphs.lookups.Bimi
 import app.blinkengraphs.lookups.BuiltWith
 import app.blinkengraphs.lookups.Certificate
+import app.blinkengraphs.lookups.CertificateNames
 import app.blinkengraphs.lookups.CertificateReading
 import app.blinkengraphs.lookups.DkimKey
 import app.blinkengraphs.lookups.Dmarc
@@ -117,6 +118,7 @@ fun DomainView(model: AppModel, s: Snapshot) {
             if (host != zone.zone) RecordsCard(d.own, "Records of $host", p)
             RecordsCard(d.records, if (host == zone.zone) "Records" else "Records of ${zone.zone}", p)
             TextsCard(d.texts)
+            NamesCard(d.names, now)
         }
     }
 }
@@ -355,6 +357,38 @@ private fun TextsCard(answer: DnsAnswer?) {
                     }
                 }
                 ShowMore(step, records.size - most) { most += step }
+            }
+        }
+    }
+}
+
+/** Hostnames under the domain that public certificates name (spec rules/certificate-names.md). */
+@Composable
+private fun NamesCard(reading: Read<CertificateNames>?, now: Instant) {
+    val p = LocalPalette.current
+    val found = (reading as? Read.Got)?.value
+    val names = found?.names.orEmpty()
+    val step = 40
+    var most by remember(reading) { mutableIntStateOf(step) }
+    Card("Certificate names", p.section("network"), { if (names.isNotEmpty()) CopyAll(names.size, isCut = found?.more == true) { names.joinToString("\n") { it.name.printable(300) } } }) {
+        when (reading) {
+            null -> Waiting()
+            Read.Unanswered -> Waiting("The certificate index didn't answer. Pull down to try again.")
+            is Read.Got -> {
+                if (names.isEmpty()) Waiting(if (reading.value.more) "There are more than the app reads." else "None were found.")
+                names.take(most).forEachIndexed { i, n ->
+                    if (i > 0) Line()
+                    val shown = n.name.printable(300)
+                    Copies(shown, Modifier.fillMaxWidth()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Words(shown, weight = FontWeight.Medium, anywhere = true)
+                            Note(listOf(n.organization.ifEmpty { n.issuer }.printable(100, lines = 1), "${if (n.isOnlySeen) "seen" else if (n.isOver(now)) "expired" else "expires"} ${day(n.ends)}").filter { it.isNotEmpty() }.joinToString())
+                        }
+                    }
+                }
+                ShowMore(step, names.size - most) { most += step }
+                if (names.isNotEmpty() && names.size <= most && reading.value.more) Note("There are more, which the app doesn't read.")
+                Note("From public certificates. The list isn't complete, and a name here may not be in use.")
             }
         }
     }
