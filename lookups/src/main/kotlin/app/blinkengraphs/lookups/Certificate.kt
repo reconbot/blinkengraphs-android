@@ -1,5 +1,6 @@
 package app.blinkengraphs.lookups
 
+import java.security.cert.X509Certificate
 import java.time.Duration
 import java.time.Instant
 
@@ -27,6 +28,16 @@ data class Certificate(
     }
 
     companion object {
+        /** A distinguished name's common name, or else its organization, from its encoding. */
+        fun name(encoded: ByteArray): String? = Der.of(encoded)?.let { it.named("2.5.4.3") ?: it.named("2.5.4.10") }?.tidy?.ifEmpty { null }
+
+        /** Where a certificate says its issuer's can be fetched (Authority Information Access, RFC 5280 section 4.2.2.1). */
+        fun issuerUrl(certificate: X509Certificate): String? = certificate.getExtensionValue("1.3.6.1.5.5.7.1.1")?.let(Der::of)?.let { Der.of(it.content) }?.children
+            ?.firstOrNull { it.children.firstOrNull()?.content?.contentEquals(caIssuers) == true }?.children?.getOrNull(1)?.takeIf { it.tag == 0x86 }?.text?.takeIf { it.startsWith("http://") }
+
+        /** 1.3.6.1.5.5.7.48.2 */
+        private val caIssuers = byteArrayOf(0x2B, 6, 1, 5, 5, 7, 0x30, 2)
+
         /** [trusted]: the chain holds; [named]: it holds for this host too. */
         fun of(subject: String, issuer: String?, starts: Instant, expires: Instant, trusted: Boolean, named: Boolean, now: Instant) = Certificate(
             subject.tidy, issuer?.tidy, starts, expires,

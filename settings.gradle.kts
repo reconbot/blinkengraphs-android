@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "blinkengraphs-android"
-include(":core", ":lookups")
+include(":core", ":lookups", ":app")

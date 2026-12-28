@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Compose draws everything; this is the window behind it until the first frame. -->
+    <style name="Theme.Blinkengraphs" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#12151C</item>
+    </style>
+</resources>
