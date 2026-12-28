@@ -3,7 +3,9 @@ package app.blinkengraphs.net
 import android.net.Network
 import app.blinkengraphs.core.IpAddress
 import app.blinkengraphs.core.Probe
+import app.blinkengraphs.lookups.LookupLog
 import app.blinkengraphs.lookups.WebReply
+import app.blinkengraphs.lookups.logged
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.net.InetAddress
@@ -27,7 +29,7 @@ object Web {
         val deadline = Deadline(withinMs)
         var uri = uri(url)
         for (hop in 0..redirects) {
-            val reply = exchange(uri, head, limit, plain, network, deadline, range)
+            val reply = LookupLog.shared.log({ "${if (head) "HEAD" else "GET"} $uri${range?.let { " bytes ${it.first}-${it.last}" }.orEmpty()}" }, WebReply::logged) { exchange(uri, head, limit, plain, network, deadline, range) }
             val next = reply.headers["location"]?.takeIf { hop < redirects && reply.status in setOf(301, 302, 303, 307, 308) } ?: return@withContext Page(reply, uri)
             uri = runCatching { uri.resolve(uri(next)) }.getOrElse { throw IOException("bad redirect") }
         }

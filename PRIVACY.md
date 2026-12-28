@@ -39,7 +39,7 @@ When you open Domain or Email, the app looks up the domain of the host you typed
 
 When you press Find services in the Services view, the app tries about 40 common ports on the host you typed and asks what answers to identify itself. It sends no name or password. The host's owner can see the attempts and the IP address they came from.
 
-The results are held in memory only.
+The results, and the latest requests and replies behind them, are held in memory only.
 
 If you press Test speed, the app downloads up to 200 MB from Cloudflare (speed.cloudflare.com) and uploads up to 100 MB of zeros to it, to measure your connection. It sends no result anywhere.
 
@@ -49,14 +49,14 @@ Cloudflare handles what it receives under its own policies: https://www.cloudfla
 
 - Your settings, including the Themes you add.
 - The host you check and up to eight recent ones, until you remove them or reset the app in Settings.
-- Results are held in memory only and are gone when the app closes.
+- Results, and the latest requests and replies behind them, are held in memory only and are gone when the app closes.
 - Where the app was in its own code when it last crashed, with the time and its version. Android itself keeps a list of when and why the app last stopped, which the app can read.
 
 The app shows your public IP address and does not save it. It can show your Wi-Fi network's name. Android allows that only with your permission for precise location, which the app asks for when you tap "Show the network's name"; it does not read your location, and the name is not saved, sent or put in a report. It does not ask for your contacts, photos, camera or microphone. The app keeps its data out of Android's backups and out of transfers to a new device.
 
 ## What you choose to share
 
-Debug in Settings shares a report only when you tap it. A report can include the host you check, your public IP address, the names and addresses of routers near you, where the app last crashed, and when and why it last stopped where that was a fault; "Hide addresses and names" masks the public addresses and hides the router names, but still names the host you check. Whoever you send one to receives what is in it. The developer uses reports sent to them only to fix and improve the app. GitHub issues are public, so read a report before you post it.
+Debug in Settings shares a report only when you tap it. A report can include the host you check, your public IP address, the names and addresses of routers near you, where the app last crashed, and when and why it last stopped where that was a fault. It also includes your internet provider, what each view shows of that host, and the requests the app sent about it with the start of each reply. A reply can repeat your IP address, and a registry's can name the person who registered the domain. "Hide addresses and names" masks your public addresses, hides the router names and leaves the replies out, but still names the host you check and what the views show of it, public contacts included. Whoever you send one to receives what is in it. The developer uses reports sent to them only to fix and improve the app. GitHub issues are public, so read a report before you post it.
 
 ## Your choices
 

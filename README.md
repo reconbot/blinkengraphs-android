@@ -46,7 +46,7 @@ On Android 17 or later, allow access to devices on your local network when the a
 - **Services:** a button tries 40 common ports on the target and names what answers.
 - **Advanced:** which connection to use (automatic, Wi-Fi or cellular), how often to check, the IP version, and which checks run.
 - **Themes:** blinkengraphs and eleven others, for light and for dark, or your own Theme file.
-- **Reports:** Settings → Debug shares one plain-text report for a bug, with addresses and names hidden if you choose.
+- **Reports:** Settings → Debug shares one plain-text report for a bug: what was measured, what each view shows, and every lookup with its reply ([ADR 0010](docs/adr/0010-the-report-holds-every-lookup.md)). If you choose, addresses and names are hidden and replies left out.
 
 | | | |
 |---|---|---|

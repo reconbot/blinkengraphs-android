@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
+import app.blinkengraphs.LookupStore.Companion.quoted
 import app.blinkengraphs.core.Check
 import app.blinkengraphs.core.ChosenTarget
 import app.blinkengraphs.core.Defaults
@@ -21,6 +22,7 @@ import app.blinkengraphs.core.LinkKind
 import app.blinkengraphs.core.Measurements
 import app.blinkengraphs.core.Probe
 import app.blinkengraphs.core.Recents
+import app.blinkengraphs.core.Redactor
 import app.blinkengraphs.core.Report
 import app.blinkengraphs.core.Snapshot
 import app.blinkengraphs.core.TargetJudge
@@ -30,6 +32,8 @@ import app.blinkengraphs.core.Theme
 import app.blinkengraphs.core.ThemeCatalog
 import app.blinkengraphs.core.parseJson
 import app.blinkengraphs.lookups.InternetProvider
+import app.blinkengraphs.lookups.LookupLog
+import app.blinkengraphs.lookups.Outline
 import app.blinkengraphs.lookups.Recog
 import app.blinkengraphs.lookups.tidy
 import app.blinkengraphs.net.LinkWatcher
@@ -254,7 +258,7 @@ class AppModel(private val context: Context, /** False for demo data, which stan
 
     // MARK: Report
 
-    /** A plain-text snapshot for a bug report, with why the app last ended where that was a fault. */
+    /** A plain-text snapshot for a bug report, with why the app last ended where that was a fault, what each view shows, and every lookup behind it. */
     fun report(redact: Boolean): String {
         val s = snapshot
         val header = listOfNotNull(
@@ -262,10 +266,22 @@ class AppModel(private val context: Context, /** False for demo data, which stan
             "target ${s.target.text}", "no check of the target has answered".takeIf { s.shown == TargetJudge.Shown.Waiting },
         )
         val probes = s.plan.schedule.map { it.probe }
-        return Report(
+        val measured = Report(
             Instant.now(), header, s.findings, facts(s.link), probes.map { Report.Row(it, s.stats[it], s.notSent[it]) },
             probes.mapNotNull { p -> s.hops[p]?.let { p to it } }, names, probes.filter { it.literalFamily != null }.map { it.host }.toSet(),
-        ).text(redact) + exits()
+        ).text(redact) + exits() + "\n" + shown(s)
+        // Last, because it can be the longest by far.
+        val requests = "\nRequests and replies, oldest first" + (if (redact) ", replies left out" else "") + "\n\n"
+        val whole = measured + requests + LookupLog.shared.text(s.target.host, replies = !redact, limit = MOST_REPORT - measured.length - requests.length) + "\n"
+        if (!redact) return whole
+        val own = s.public.values.flatMap { listOfNotNull(it.address, it.dns, it.https) }.toSet() - s.target.host
+        return own.fold(whole) { text, address -> text.replace(address, Redactor(emptySet()).address(address)) }
+    }
+
+    private fun shown(s: Snapshot): String {
+        val views = listOf(TargetView.CONNECTION to Outline.text(mapOf("provider" to provider, "publicAddress" to s.public, "speedTest" to speed.state))) + lookups.outline(s.target, Instant.now()) +
+            listOfNotNull(services.sweep(s.target)?.let { TargetView.SERVICES to listOfNotNull(it.headline(s.target.name, ServiceStore.ALLOW_LAN)?.quoted, Outline.text(it)).joinToString("\n") })
+        return "What each view shows  (- is absent or not known yet)\n" + views.groupBy({ it.first }, { it.second }).map { (view, texts) -> "\n${view.label}\n${texts.joinToString("\n")}\n" }.joinToString("")
     }
 
     private fun facts(link: Link?): List<Pair<String, String>> = if (link == null) listOf("Path" to "Down") else listOfNotNull(
@@ -282,6 +298,8 @@ class AppModel(private val context: Context, /** False for demo data, which stan
     }
 
     companion object {
+        /** A share is one Binder call, as a copy is (`ui/Actions.kt`). */
+        const val MOST_REPORT = 200_000
         const val CRASH_FILE = "crash.txt"
         const val PRIVACY = "https://github.com/reconbot/blinkengraphs-android/blob/main/PRIVACY.md"
         fun now() = System.currentTimeMillis() / 1000.0

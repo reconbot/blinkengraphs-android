@@ -4,6 +4,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.blinkengraphs.core.ChosenTarget
 import app.blinkengraphs.core.IpVersion
 import app.blinkengraphs.core.TargetOptions
+import app.blinkengraphs.lookups.LookupLog
 import app.blinkengraphs.net.Sockets
 import app.blinkengraphs.net.Web
 import com.sun.net.httpserver.HttpExchange
@@ -11,8 +12,15 @@ import com.sun.net.httpserver.HttpServer
 import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.time.Instant
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -50,6 +58,40 @@ class AppTest {
         val hidden = model.report(redact = true)
         for (s in secrets) { assertTrue(s, s in open); assertTrue(s, s !in hidden) }
         assertTrue("shop.example.com" in hidden)
+    }
+
+    @Test fun `a report holds what each view shows, its requests and their replies`() {
+        val model = Demo.DOMAIN.model(ApplicationProvider.getApplicationContext())
+        runBlocking(LookupLog.about("Domain", model.target.host)) {
+            LookupLog.shared.send({ "A shop.example.com, system resolver" })!!.reply("192.0.2.10, says a server to 203.0.113.7")
+        }
+        val open = model.report(redact = false)
+        for (s in listOf("\nConnection\n  provider: Example Fiber\n", "address: 203.0.113.7", "\nServices\n  \"5 services found.", "  > A shop.example.com, system resolver", "says a server")) assertTrue(s, s in open)
+        val hidden = model.report(redact = true)
+        assertTrue("address: 203.0.113.x" in hidden && "  > A shop.example.com, system resolver" in hidden)
+        for (s in listOf("203.0.113.7", "2001:db8:1:4000", "says a server")) assertFalse(s, s in hidden)
+    }
+
+    /** Each kept for one target: the fields of another would pass for this one's. */
+    @Test fun `what a view shows is told of the target it was looked up for`() {
+        val demo = Demo.DOMAIN.model(ApplicationProvider.getApplicationContext())
+        val store = LookupStore(CoroutineScope(object : CoroutineDispatcher() { override fun dispatch(context: CoroutineContext, block: Runnable) = Unit }))
+        store.loadDomain("shop.example.com", 443)
+        store.domain = demo.lookups.domain
+        val (view, text) = store.outline(demo.target, Instant.ofEpochSecond(Demo.NOW.toLong())).single()
+        assertEquals(TargetView.DOMAIN, view)
+        assertTrue(text, text.startsWith("  \"The domain is working. 2 of 2 name servers answered\"\n  Domain\n") && "registrar: Example Registrar, LLC" in text && "… cut here" !in text)
+        assertTrue(store.outline(ChosenTarget.of("example.org", demo.defaults.presets)!!, Instant.EPOCH).isEmpty())
+    }
+
+    @Test fun `a request is logged with its reply, and a failed one with why`() = serving({ x -> x.sendResponseHeaders(404, 0); x.responseBody.write("gone".toByteArray()) }) { url ->
+        val dead = ServerSocket(0).use { "http://127.0.0.1:${it.localPort}/" }
+        runBlocking(LookupLog.about("Domain", "logged.example")) {
+            Web.get("$url/a", plain = true)
+            runCatching { Web.get(dead, plain = true) }
+        }
+        val text = LookupLog.shared.text("logged.example", replies = true)
+        assertTrue(text, "  > GET $url/a\n" in text && "    HTTP 404\n" in text && "  > GET $dead\n" in text && "    Failed: java.net.ConnectException" in text)
     }
 
     /** `struct sock_extended_err` for "time exceeded" from 192.0.2.1, as Linux lays it out. */

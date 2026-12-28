@@ -16,6 +16,8 @@ import app.blinkengraphs.lookups.Dmarc
 import app.blinkengraphs.lookups.DnsAnswer
 import app.blinkengraphs.lookups.Dnssec
 import app.blinkengraphs.lookups.Forward
+import app.blinkengraphs.lookups.Headline
+import app.blinkengraphs.lookups.LookupLog
 import app.blinkengraphs.lookups.MailHost
 import app.blinkengraphs.lookups.MailReach
 import app.blinkengraphs.lookups.MailRoute
@@ -23,6 +25,7 @@ import app.blinkengraphs.lookups.MailServerReading
 import app.blinkengraphs.lookups.MtaSts
 import app.blinkengraphs.lookups.NameServerReading
 import app.blinkengraphs.lookups.OwnerReading
+import app.blinkengraphs.lookups.Outline
 import app.blinkengraphs.lookups.PageReading
 import app.blinkengraphs.lookups.Record
 import app.blinkengraphs.lookups.RecordType
@@ -35,6 +38,7 @@ import app.blinkengraphs.lookups.Spread
 import app.blinkengraphs.lookups.TlsReports
 import app.blinkengraphs.lookups.WebHost
 import app.blinkengraphs.lookups.Zone
+import app.blinkengraphs.lookups.printable
 import app.blinkengraphs.net.LookupSockets
 import app.blinkengraphs.net.Sockets
 import java.time.Instant
@@ -57,7 +61,9 @@ class LookupStore(private val scope: CoroutineScope) {
     )
 
     /** A target that is an address, or a name on the person's own network: no domain, but a few of the same questions. Null while asking. */
-    data class Place(val reverse: String? = null, val owner: OwnerReading? = null, val certificate: CertificateReading? = null)
+    data class Place(val reverse: String? = null, val owner: OwnerReading? = null, val certificate: CertificateReading? = null) {
+        fun headline(host: String): Headline? = Headline.address(host, owner ?: return null, certificate ?: return null)
+    }
 
     /** [blocked]: nothing answered, and neither did a mail server known to be up. */
     data class Mail(val reading: MailServerReading, val blocked: Boolean)
@@ -80,7 +86,11 @@ class LookupStore(private val scope: CoroutineScope) {
         val names: Read<CertificateNames>? = null,
         /** Those the registration publishes, or the registrar where the registry has none. */
         val contacts: Read<List<Contact>>? = null,
-    )
+    ) {
+        /** Null until all it speaks of is in. [host] is the name typed. */
+        fun headline(host: String, now: Instant): Headline? =
+            Headline.domain((zone as? Zone.Found)?.zone ?: return null, registration ?: return null, servers ?: return null, certificate ?: return null, dnssec ?: return null, host, now)
+    }
 
     data class Receiving(val server: MailRoute.Server, val reading: MailServerReading)
 
@@ -98,7 +108,14 @@ class LookupStore(private val scope: CoroutineScope) {
         /** Selectors the person typed that no key was found under. */
         val missed: List<String> = emptyList(),
         val policy: MtaSts.Reading? = null, val reports: TlsReports? = null, val bimi: Bimi.Reading? = null,
-    )
+    ) {
+        /** Null until all it speaks of is in. */
+        val headline: Headline?
+            get() {
+                receiving ?: return null
+                return Headline.email(domain, route, reach, sending ?: return null, ((spf ?: return null) as? Read.Got)?.value, dmarc ?: return null, policy ?: return null, bimi ?: return null)
+            }
+    }
 
     var address by mutableStateOf<Address?>(null)
     var domain by mutableStateOf<Domain?>(null)
@@ -108,12 +125,14 @@ class LookupStore(private val scope: CoroutineScope) {
 
     /** What each of the above is of, and the work still filling it in. */
     private val jobs = mutableMapOf<View, Pair<String, Job>>()
-    private enum class View { ADDRESS, DOMAIN, EMAIL, PLACE, MAIL }
+    private enum class View(/** The app's view that shows it. */ val shownIn: TargetView) {
+        ADDRESS(TargetView.CONNECTION), DOMAIN(TargetView.DOMAIN), EMAIL(TargetView.EMAIL), PLACE(TargetView.DOMAIN), MAIL(TargetView.EMAIL)
+    }
 
     /** Starts [work] unless [key] was already asked for. What it finds for a target since left is dropped, since it is cancelled. */
-    private fun start(view: View, key: String, again: Boolean, work: suspend CoroutineScope.() -> Unit): Job {
+    private fun start(view: View, host: String, again: Boolean, key: String = host, work: suspend CoroutineScope.() -> Unit): Job {
         jobs[view]?.let { (last, job) -> if (last == key && !again) return job; job.cancel() }
-        return scope.launch(block = work).also { jobs[view] = key to it }
+        return scope.launch(LookupLog.about(view.shownIn.label, host), block = work).also { jobs[view] = key to it }
     }
 
     fun loadAddress(host: String, isPreset: Boolean, again: Boolean = false) = start(View.ADDRESS, host, again) {
@@ -130,7 +149,7 @@ class LookupStore(private val scope: CoroutineScope) {
 
     private suspend fun both(host: String) = coroutineScope { listOf(RecordType.A, RecordType.AAAA).map { async { LookupSockets.ask(host, it) } }.awaitAll() }
 
-    fun loadPlace(target: ChosenTarget, again: Boolean = false) = start(View.PLACE, target.text, again) {
+    fun loadPlace(target: ChosenTarget, again: Boolean = false) = start(View.PLACE, target.host, again, key = target.text) {
         place = Place()
         if (!target.isName) launch { val n = Sockets.reverse(target.host).orEmpty(); place = place?.copy(reverse = n) }
         if (!target.isLocal) launch { val o = LookupSockets.owner(target.host); place = place?.copy(owner = o) }
@@ -144,7 +163,7 @@ class LookupStore(private val scope: CoroutineScope) {
         mail = Mail(reading, blocked = reading == MailServerReading.Silent && !target.isLocal && !LookupSockets.port25Open())
     }
 
-    fun loadDomain(host: String, port: Int, again: Boolean = false) = start(View.DOMAIN, "$host:$port", again) {
+    fun loadDomain(host: String, port: Int, again: Boolean = false) = start(View.DOMAIN, host, again, key = "$host:$port") {
         val ask = LookupSockets.ask
         domain = null
         val found = Zone.find(host, ask)
@@ -252,7 +271,7 @@ class LookupStore(private val scope: CoroutineScope) {
     fun find(selector: String) {
         val name = email?.domain ?: return
         if (!DkimKey.isSelector(selector)) return
-        scope.launch {
+        scope.launch(LookupLog.about(View.EMAIL.shownIn.label, jobs[View.EMAIL]?.first ?: name)) {
             val found = DkimKey.find(name, listOf(selector), ask = LookupSockets.ask) ?: return@launch
             val e = email?.takeIf { it.domain == name } ?: return@launch
             val keys = (e.keys as? Read.Got)?.value.orEmpty()
@@ -260,7 +279,20 @@ class LookupStore(private val scope: CoroutineScope) {
         }
     }
 
+    /** What each view shows of [target], for the debug report: its headline, and the fields every other wording on screen follows from. */
+    fun outline(target: ChosenTarget, now: Instant): List<Pair<TargetView, String>> {
+        fun entry(view: View, key: String, value: Any?, headline: Headline? = null) =
+            value?.takeIf { jobs[view]?.first == key }?.let { view.shownIn to listOfNotNull(headline?.quoted, Outline.text(it)).joinToString("\n") }
+        val host = target.host
+        return listOfNotNull(
+            entry(View.ADDRESS, host, address), entry(View.DOMAIN, "$host:${webPort(target)}", domain, domain?.headline(host, now)), entry(View.PLACE, target.text, place, place?.headline(host)),
+            entry(View.EMAIL, host, email, email?.headline), entry(View.MAIL, host, mail),
+        )
+    }
+
     companion object {
+        val Headline.quoted get() = "  \"${title.printable(300, lines = 1)}. ${note.printable(600, lines = 1)}\""
+
         /** The name to look up; null for an address or a host on the person's own network. */
         fun name(target: ChosenTarget): String? = target.host.takeIf { target.isName && !target.isLocal }
 

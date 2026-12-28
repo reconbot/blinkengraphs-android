@@ -15,6 +15,7 @@ import app.blinkengraphs.lookups.DnsReply
 import app.blinkengraphs.lookups.Exchange
 import app.blinkengraphs.lookups.FetchFailure
 import app.blinkengraphs.lookups.Fetched
+import app.blinkengraphs.lookups.LookupLog
 import app.blinkengraphs.lookups.MailServerReading
 import app.blinkengraphs.lookups.NameServerReading
 import app.blinkengraphs.lookups.NetworkOwner
@@ -31,6 +32,7 @@ import app.blinkengraphs.lookups.SmtpReply
 import app.blinkengraphs.lookups.WholeTexts
 import app.blinkengraphs.lookups.WebReply
 import app.blinkengraphs.lookups.Whois
+import app.blinkengraphs.lookups.logged
 import android.system.OsConstants
 import java.io.DataInputStream
 import java.io.IOException
@@ -47,6 +49,7 @@ import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLSession
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.TrustManagerFactory
@@ -58,12 +61,19 @@ import kotlinx.coroutines.withContext
 
 /** Sends what `:lookups` asks for: the system's resolver, a domain's own name servers, its registry, its web server and its mail servers. Every call ends by itself within a few seconds. */
 object LookupSockets {
+    private val log = LookupLog.shared
+
+    private fun asked(q: Question, server: String, over: String) =
+        "${q.type} ${q.name}, asked of $server over $over" + (if (q.recursive) ", to be looked up" else "") + if (q.unchecked) ", signatures unchecked" else ""
+
     // MARK: Names
 
     private suspend fun system(name: String, type: RecordType): DnsAnswer {
-        val bytes = Sockets.ask("${name.removeSuffix(".")}.", type.code, null, Checks.timeoutMs("resolver").toLong()) ?: return DnsAnswer.Failed
-        if (bytes.size < 12) return DnsAnswer.Failed
-        return DnsAnswer.of(DnsReply.of(bytes, (bytes[0].toInt() and 0xff shl 8) or (bytes[1].toInt() and 0xff)), type)
+        val reply = log.log({ "$type $name, system resolver" }, { it?.logged ?: "No answer" }) {
+            Sockets.ask("${name.removeSuffix(".")}.", type.code, null, Checks.timeoutMs("resolver").toLong())?.takeIf { it.size >= 12 }
+                ?.let { DnsReply.of(it, (it[0].toInt() and 0xff shl 8) or (it[1].toInt() and 0xff)) }
+        }
+        return DnsAnswer.of(reply, type)
     }
 
     /** Over TCP, where nothing is cut to fit a datagram: each message is led by its length (RFC 1035 section 4.2.2). */
@@ -72,13 +82,15 @@ object LookupSockets {
             runCatching {
                 val id = Random.nextInt(0x10000)
                 val query = DnsReply.query(id, question) ?: return@runCatching null
-                val deadline = Deadline(Checks.timeoutMs("name_server").toLong())
-                Web.open(server, 53, null, deadline::orThrow).use { socket ->
-                    socket.getOutputStream().write(byteArrayOf((query.size shr 8).toByte(), query.size.toByte()) + query)
-                    val input = DataInputStream(Timed(socket, deadline))
-                    val reply = ByteArray(input.readUnsignedShort())
-                    input.readFully(reply)
-                    DnsReply.of(reply, id)
+                log.log({ asked(question, server, "TCP") }, { it?.logged ?: "Not a DNS reply" }) {
+                    val deadline = Deadline(Checks.timeoutMs("name_server").toLong())
+                    Web.open(server, 53, null, deadline::orThrow).use { socket ->
+                        socket.getOutputStream().write(byteArrayOf((query.size shr 8).toByte(), query.size.toByte()) + query)
+                        val input = DataInputStream(Timed(socket, deadline))
+                        val reply = ByteArray(input.readUnsignedShort())
+                        input.readFully(reply)
+                        DnsReply.of(reply, id)
+                    }
                 }
             }.getOrNull()
         }
@@ -95,10 +107,11 @@ object LookupSockets {
             val outcome = withContext(Blocking) {
                 runCatching {
                     val id = Random.nextInt(0x10000)
+                    val question = Question(zone, RecordType.SOA)
+                    val query = DnsReply.query(id, question) ?: return@runCatching null
                     val start = System.nanoTime()
-                    val bytes = datagram(DnsReply.query(id, Question(zone, RecordType.SOA)) ?: return@runCatching null, host)
-                    val took = msSince(start)
-                    DnsReply.of(bytes, id)?.let { NameServerReading.outcome(it, zone, took) }
+                    val reply = log.log({ asked(question, host, "UDP") }, { it?.logged ?: "Not a DNS reply" }) { DnsReply.of(datagram(query, host), id) }
+                    reply?.let { NameServerReading.outcome(it, zone, msSince(start)) }
                 }.getOrNull()
             }
             if (outcome != null) return@coroutineScope NameServerReading(host, outcome)
@@ -185,7 +198,9 @@ object LookupSockets {
         val deadline = Deadline(Checks.timeoutMs("whois").toLong())
         val most = Checks.limit("whois_bytes")
         val received = java.io.ByteArrayOutputStream()
-        quietly {
+        val sent = log.send({ "whois $server\n${query.decodeToString().trim()}" })
+        var failure = ""
+        try {
             Web.open(server, 43, null, deadline::orThrow).use { socket ->
                 socket.getOutputStream().write(query)
                 val input = Timed(socket, deadline)
@@ -196,7 +211,8 @@ object LookupSockets {
                     received.write(buffer, 0, minOf(n, most - received.size()))
                 }
             }
-        }
+        } catch (e: Exception) { failure = LookupLog.failure(e) }
+        sent?.reply(listOf(failure, received.toByteArray().decodeToString()).filter { it.isNotEmpty() }.joinToString("\n").ifEmpty { "Nothing" })
         received.takeIf { it.size() > 0 }?.toByteArray()?.decodeToString()
     }
 
@@ -222,12 +238,14 @@ object LookupSockets {
         val deadline = Deadline(Checks.timeoutMs("certificate").toLong())
         var connected = false
         try {
-            val session = Web.open(host, port, null, deadline::orThrow).use { raw ->
-                connected = true
-                Sockets.secure(raw, host, port, deadline, anyCertificate, verify = false).session
+            val session = log.log({ "TLS $host:$port, for its certificate" }, ::shown) {
+                Web.open(host, port, null, deadline::orThrow).use { raw ->
+                    connected = true
+                    Sockets.secure(raw, host, port, deadline, anyCertificate, verify = false).session
+                }
             }
             val took = msSince(start)
-            val chain = session.peerCertificates.filterIsInstance<X509Certificate>()
+            val chain = chain(session)
             val own = chain.firstOrNull() ?: return@withContext CertificateReading.None
             CertificateReading.Found(Certificate.of(
                 subject = Certificate.name(own.subjectX500Principal.encoded) ?: host, issuer = Certificate.name(own.issuerX500Principal.encoded),
@@ -239,6 +257,12 @@ object LookupSockets {
             if (e.errno == OsConstants.ECONNREFUSED || e.errno == OsConstants.ECONNRESET || (connected && e is javax.net.ssl.SSLException)) CertificateReading.None else CertificateReading.Unanswered
         }
     }
+
+    private fun chain(session: SSLSession) = runCatching { session.peerCertificates.filterIsInstance<X509Certificate>() }.getOrDefault(emptyList())
+
+    private fun shown(session: SSLSession) = (listOf("${session.protocol} ${session.cipherSuite}") + chain(session).take(10).map {
+        "${it.subjectX500Principal.name}\n  by ${it.issuerX500Principal.name}\n  ${it.notBefore.toInstant()} to ${it.notAfter.toInstant()}"
+    }).joinToString("\n")
 
     private fun trusts(chain: List<X509Certificate>, host: String) =
         runCatching { X509TrustManagerExtensions(system).checkServerTrusted(chain.toTypedArray(), "UNKNOWN", host) }.isSuccess
@@ -307,7 +331,7 @@ object LookupSockets {
     suspend fun receivingServer(host: String): MailServerReading = withContext(Blocking) {
         val start = System.nanoTime()
         try {
-            Smtp(host, 25).use { mail ->
+            Smtp.with(host, 25) { mail ->
                 val greeting = mail.reply()
                 val took = msSince(start)
                 if (greeting.code != 220) return@withContext MailServerReading.TurnedAway(took)
@@ -324,7 +348,7 @@ object LookupSockets {
     suspend fun sendingServer(server: SendingServer): SendingReading = withContext(Blocking) {
         val start = System.nanoTime()
         try {
-            Smtp(server.host, server.port).use { mail ->
+            Smtp.with(server.host, server.port) { mail ->
                 if (server.security == SendingServer.Security.TLS) mail.secure()
                 if (mail.reply().code != 220) return@withContext SendingReading.Silent(server)
                 if (server.security == SendingServer.Security.STARTTLS) {
@@ -341,11 +365,19 @@ object LookupSockets {
     }
 
     /** One conversation, under one limit, so a server that says nothing can't hold the screen up. */
-    private class Smtp(private val host: String, private val port: Int) : AutoCloseable {
+    private class Smtp private constructor(private val host: String, private val port: Int, /** What both said, for the log. */ private val said: StringBuilder) : AutoCloseable {
+        companion object {
+            inline fun <T> with(host: String, port: Int, work: (Smtp) -> T): T {
+                val sent = log.send({ "SMTP $host:$port" })
+                val said = StringBuilder()
+                return try { Smtp(host, port, said).use(work) } catch (e: Exception) { said.append(LookupLog.failure(e)); throw e } finally { sent?.reply(said.toString().trimEnd()) }
+            }
+        }
+
         private val deadline = Deadline(Checks.timeoutMs("mail").toLong())
         private var socket: Socket = Web.open(host, port, null, deadline::orThrow)
 
-        fun send(line: String) = socket.getOutputStream().write("$line\r\n".toByteArray())
+        fun send(line: String) { said.append("> $line\n"); socket.getOutputStream().write("$line\r\n".toByteArray()) }
 
         /** An address literal, since a phone has no host name, and one that tells the server nothing. */
         fun hello(): SmtpReply { send("EHLO [127.0.0.1]"); return reply() }
@@ -358,13 +390,14 @@ object LookupSockets {
                 val n = socket.getInputStream().read(buffer)
                 if (n < 0) break
                 unread.write(buffer, 0, n)
-                SmtpReply.of(unread.toByteArray().decodeToString())?.let { return it }
+                SmtpReply.of(unread.toByteArray().decodeToString())?.let { said.append(unread.toByteArray().decodeToString()); return it }
             }
+            said.append(unread.toByteArray().decodeToString()).append('\n')
             throw IOException("not SMTP")
         }
 
         /** Nothing sent before TLS began is read after it: [reply] keeps none (RFC 3207 section 4.2). */
-        fun secure() { socket = Sockets.secure(socket, host, port, deadline) }
+        fun secure() { socket = Sockets.secure(socket, host, port, deadline); said.append("TLS began\n") }
         override fun close() { quietly { socket.close() } }
     }
 

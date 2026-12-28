@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.blinkengraphs.core.ChosenTarget
 import app.blinkengraphs.core.IpAddress
+import app.blinkengraphs.lookups.LookupLog
 import app.blinkengraphs.lookups.ServicePort
 import app.blinkengraphs.lookups.ServiceSweep
 import app.blinkengraphs.net.ServiceSockets
@@ -31,7 +32,7 @@ class ServiceStore(private val scope: CoroutineScope, private val lanAllowed: ()
         val ports = ServicePort.list(target.port)
         found = target to ServiceSweep(ports.size)
         isRunning = true
-        return scope.launch {
+        return scope.launch(LookupLog.about(TargetView.SERVICES.label, target.host)) {
             val gate = Semaphore(AT_ONCE)
             for (port in ports) launch {
                 gate.withPermit {
@@ -44,8 +45,10 @@ class ServiceStore(private val scope: CoroutineScope, private val lanAllowed: ()
 
     fun stop() { job?.cancel(); isRunning = false; found = null }
 
-    private companion object {
+    companion object {
+        const val ALLOW_LAN = "Allow the local network in Android's settings for this app."
+
         /** Few enough that a home router keeps up. */
-        const val AT_ONCE = 10
+        private const val AT_ONCE = 10
     }
 }
