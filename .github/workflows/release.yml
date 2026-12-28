@@ -64,8 +64,31 @@ jobs:
           path: dist/
           retention-days: 3
 
+  # The zip of screenshots a release carries. If this fails, the release goes out without one.
+  screenshots:
+    needs: release-please
+    if: ${{ !cancelled() && (needs.release-please.outputs.created == 'true' || inputs.tag) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || needs.release-please.outputs.tag }}
+        run: |
+          .github/scripts/main_screenshots.sh "$TAG" shots 20
+          cd shots && zip -q "../blinkengraphs-${TAG#v}-screenshots.zip" ./*.png
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: dist-screenshots
+          path: "*-screenshots.zip"
+          retention-days: 3
+
   publish:
-    needs: [release-please, build]
+    needs: [release-please, build, screenshots]
     if: ${{ !cancelled() && needs.build.result == 'success' }}
     # A release and a merge can finish together, and both change main-latest.
     concurrency:
@@ -87,6 +110,11 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: unsigned
+          path: dist
+      - if: needs.screenshots.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: dist-screenshots
           path: dist
       - name: Sign
         env:
@@ -122,4 +150,4 @@ jobs:
             --title "main (rolling)" --notes "Latest build of main. Verify it with: gh attestation verify <apk> -R $GITHUB_REPOSITORY"
           gh release upload main-latest dist/*.apk --clobber
       - if: needs.release-please.outputs.created == 'true' || inputs.tag
-        run: gh release upload "$TAG" dist/*.apk --clobber
+        run: gh release upload "$TAG" dist/* --clobber
