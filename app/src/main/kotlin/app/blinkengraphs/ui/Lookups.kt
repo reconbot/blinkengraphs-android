@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import app.blinkengraphs.AppModel
 import app.blinkengraphs.LookupStore
 import app.blinkengraphs.LookupStore.Read
+import app.blinkengraphs.ServiceStore.Companion.ALLOW_LAN
 import app.blinkengraphs.core.ChosenTarget
 import app.blinkengraphs.core.Severity
 import app.blinkengraphs.core.Snapshot
@@ -109,7 +110,7 @@ fun DomainView(model: AppModel, s: Snapshot) {
         Zone.Unanswered -> Waiting("The lookup went unanswered. Pull down to try again.")
         Zone.Missing -> Waiting("$host isn't in any domain that DNS knows.")
         is Zone.Found -> {
-            LookupHeadline(d.registration?.let { r -> d.servers?.let { n -> d.certificate?.let { c -> d.dnssec?.let { Headline.domain(zone.zone, r, n, c, it, host, now) } } } })
+            LookupHeadline(d.headline(host, now))
             WhoCard(d, zone.zone)
             BuiltWithCard(d.page, host)
             RegistrationCard(d.registration, d.contacts)
@@ -155,7 +156,7 @@ private fun PlaceView(model: AppModel, target: ChosenTarget, now: Instant) {
     LaunchedEffect(target) { if (model.live) model.lookups.loadPlace(target) }
     val place = model.lookups.place
     if (!target.isLocal) {
-        LookupHeadline(place?.owner?.let { o -> place.certificate?.let { Headline.address(target.host, o, it) } })
+        LookupHeadline(place?.headline(target.host))
         Card("Network", p.section("latency"), { Note("RDAP") }) {
             when (val o = place?.owner) {
                 null -> Waiting()
@@ -421,7 +422,7 @@ fun EmailView(model: AppModel, s: Snapshot) {
     }
     LaunchedEffect(host) { if (model.live) model.lookups.loadEmail(host) }
     val e = model.lookups.email
-    LookupHeadline(e?.let(::headline))
+    LookupHeadline(e?.headline)
     if (e == null) return
     SendingCard(e.sending)
     ReceivingCard(e)
@@ -433,11 +434,6 @@ fun EmailView(model: AppModel, s: Snapshot) {
     }
     if ((e.spf as? Read.Got)?.value?.record != null) SendersCard(e.senders, e.domain)
     LogoCard(e.bimi)
-}
-
-private fun headline(e: LookupStore.Email): Headline? {
-    e.receiving ?: return null
-    return Headline.email(e.domain, e.route, e.reach, e.sending ?: return null, ((e.spf ?: return null) as? Read.Got)?.value, e.dmarc ?: return null, e.policy ?: return null, e.bimi ?: return null)
 }
 
 /** Most addresses take no mail, so silence isn't a fault. */
@@ -657,7 +653,7 @@ fun ServicesView(model: AppModel, s: Snapshot) {
     if (sweep == null) Card("Services on ${target.name}", p.section("network")) {
         Note("Tries ${ServicePort.list(target.port).size} common ports, such as web, mail, SSH, file sharing and databases, and reads what each says about itself. Only check a host you run or may test: its owner can see the attempts.")
     } else {
-        LookupHeadline(sweep.headline(target.name, "Allow the local network in Android's settings for this app."), "Trying ${sweep.readings.size} of ${sweep.total} ports…")
+        LookupHeadline(sweep.headline(target.name, ALLOW_LAN), "Trying ${sweep.readings.size} of ${sweep.total} ports…")
         val open = sweep.services
         if (open.isNotEmpty()) Card("Open", p.section("network"), { Note("${open.size}") }, gap = 12) { for (service in open) ServiceRow(service) }
         if (!running) ShutCard(sweep)

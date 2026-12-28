@@ -3,6 +3,7 @@ package app.blinkengraphs.net
 import android.system.OsConstants
 import app.blinkengraphs.core.NotSent
 import app.blinkengraphs.lookups.Checks
+import app.blinkengraphs.lookups.LookupLog
 import app.blinkengraphs.lookups.PortReading
 import app.blinkengraphs.lookups.Service
 import app.blinkengraphs.lookups.ServicePort
@@ -19,7 +20,8 @@ object ServiceSockets {
         // Always first without TLS, so a port that is open but fails at TLS isn't taken for a closed one.
         val quiet = port.tls || port.hello == ServicePort.Hello.NOTHING
         val reply = try {
-            open(host, port.port).use { if (quiet) ByteArray(0) else hear(it, port.opening(host)) }
+            val opening = if (quiet) null else port.opening(host)
+            logged("TCP", port, host, opening) { open(host, port.port).use { if (quiet) ByteArray(0) else hear(it, opening) } }
         } catch (_: UnknownHostException) { return@withContext PortReading.NoAddress } catch (e: IOException) {
             return@withContext when {
                 e.errno == OsConstants.ECONNREFUSED || e.errno == OsConstants.ECONNRESET -> PortReading.Closed
@@ -38,10 +40,16 @@ object ServiceSockets {
 
     /** Nothing private is sent, and routers and storage boxes sign their own certificates: the question is what listens here, not whether to trust it. */
     private fun secure(port: ServicePort, host: String): ByteArray? = runCatching {
-        open(host, port.port).use { raw ->
-            hear(Sockets.secure(raw, host, port.port, Deadline(Checks.timeoutMs("port_connect").toLong()), LookupSockets.anyCertificate, verify = false), port.overTls.opening(host))
+        val opening = port.overTls.opening(host)
+        logged("TLS", port, host, opening) {
+            open(host, port.port).use { raw -> hear(Sockets.secure(raw, host, port.port, Deadline(Checks.timeoutMs("port_connect").toLong()), LookupSockets.anyCertificate, verify = false), opening) }
         }
     }.getOrNull()
+
+    private inline fun logged(over: String, port: ServicePort, host: String, opening: ByteArray?, work: () -> ByteArray): ByteArray = LookupLog.shared.log(
+        { "$over $host port ${port.port}" + opening?.let { "\n" + it.decodeToString() }.orEmpty() },
+        { "Connected" + if (it.isEmpty()) "" else ", ${it.size} bytes\n${it.decodeToString()}" }, work,
+    )
 
     /** Everything it says until it is quiet, and for no longer than the whole may take: one byte at a time would otherwise never be. */
     private fun hear(socket: Socket, opening: ByteArray?): ByteArray {

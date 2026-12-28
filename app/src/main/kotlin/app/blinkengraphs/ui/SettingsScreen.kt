@@ -89,7 +89,7 @@ fun SettingsScreen(model: AppModel, done: () -> Unit) {
             var redact by rememberSaveable { mutableStateOf(false) }
             Flip("Hide addresses and names", redact) { redact = it }
             WideButton("Share debug report") { context.share(model.report(redact), "blinkengraphs report") }
-            Note("Send this when something is wrong. It holds what the app measured, and why it last stopped if that was a fault.")
+            Note("Send this when something is wrong. It holds what the app measured, what each view shows, every lookup${if (redact) "" else " with its reply"}, and why the app last stopped if that was a fault.")
         }
         Card("App", p.section("upload")) {
             FactRow("Version", BuildConfig.VERSION_NAME)

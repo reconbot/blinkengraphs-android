@@ -20,6 +20,7 @@ import app.blinkengraphs.core.Outcome
 import app.blinkengraphs.core.Probe
 import app.blinkengraphs.core.ProbeDetails
 import app.blinkengraphs.core.Role
+import app.blinkengraphs.lookups.LookupLog
 import java.io.FileDescriptor
 import java.io.IOException
 import java.net.DatagramPacket
@@ -277,9 +278,10 @@ object Sockets {
 
     /** The name an address gives itself. */
     suspend fun reverse(address: String): String? = withContext(Blocking) {
-        val name = runCatching { inet(address).canonicalHostName }.getOrNull() ?: return@withContext null
-        // With no name, Java gives the address back.
-        if (IpAddress.canonical(name.substringBefore('%')) != null) null else HopName.shown(name)
+        LookupLog.shared.log({ "PTR $address, system resolver" }, { it ?: "No name" }) {
+            // With no name, Java gives the address back.
+            runCatching { inet(address).canonicalHostName }.getOrNull()?.takeIf { IpAddress.canonical(it.substringBefore('%')) == null }?.let(HopName::shown)
+        }
     }
 
     /** One question to the resolver the rest of the device uses; the reply's bytes, whatever its code. */
