@@ -4,7 +4,7 @@ Native Kotlin and Jetpack Compose, for phones and tablets. Scope is in `README.m
 
 The spec repo, reconbot/blinkengraphs, is the authority. `spec/` is a submodule on a release tag, and CI runs its vectors:
 - `CONTEXT.md`: vocabulary. Use its terms in code and UI.
-- `rules/`, `vectors/`: an implementation conforms when every vector passes, except those an ADR here skips by name (`answer`, ADR 0003).
+- `rules/`, `vectors/`: an implementation conforms when every vector passes, except those ADR 0003 skips by name.
 - `defaults.json`, `check-up.json`, `lookups/`, `tokens/`, `brand/icon.svg`: read or packaged at build time. Nothing here copies them.
 
 | Module | Holds | Tested |

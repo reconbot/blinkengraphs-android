@@ -47,6 +47,7 @@ class Screenshots {
     @Test fun captive() { height(915); shoot("captive", Demo.CAPTIVE) }
     @Test fun checking() { height(915); shoot("checking", Demo.CHECKING) }
     @Test fun domain() { height(3000); shoot("domain", Demo.DOMAIN) { view = TargetView.DOMAIN } }
+    @Test fun domainTop() { height(915); shoot("domain-top", Demo.DOMAIN) { view = TargetView.DOMAIN } }
     @Test fun email() { height(1900); shoot("email", Demo.DOMAIN) { view = TargetView.EMAIL } }
     @Test fun services() { height(915); shoot("services", Demo.DOMAIN) { view = TargetView.SERVICES } }
     @Test fun settings() { height(915); shoot("settings", Demo.WIFI, opened = Opened(settings = true)) }
