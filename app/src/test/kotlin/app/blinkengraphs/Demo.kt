@@ -172,7 +172,7 @@ enum class Demo(val target: String) {
             LookupStore.Read.Got(CertificateNames(listOf(
                 Triple("example.com", -30L, 90L), Triple("*.example.com", -12L, 90L), Triple("mail.example.com", -200L, 199L), Triple("shop.example.com", -30L, 90L),
                 Triple("staging.shop.example.com", -95L, 90L), Triple("vpn.example.com", -8L, 6L),
-            ).map { (name, made, lasts) -> CertificateNames.Name(name, "Example Trust Services", "Example CA R1", at.epochSecond / 86400 + made, at.epochSecond / 86400 + made + lasts) }, more = false)),
+            ).map { (name, made, lasts) -> CertificateNames.Name(name, "Example Trust Services", "Example CA R1", at.epochSecond / 86400 + made, at.epochSecond / 86400 + made + lasts) } + CertificateNames.Name("wiki.example.com", "", "", 0, at.epochSecond / 86400 - 45), more = false)),
         )
         model.lookups.email = LookupStore.Email(
             "example.com", MailRoute.Servers(mx), mx.mapIndexed { i, s -> LookupStore.Receiving(s, MailServerReading.Greeted(38.0 + 9 * i, true)) }, MailReach.All,

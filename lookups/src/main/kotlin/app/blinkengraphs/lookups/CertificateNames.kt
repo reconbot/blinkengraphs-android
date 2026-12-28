@@ -20,13 +20,15 @@ data class CertificateNames(
     /** There are names after the last one here. */
     val more: Boolean,
 ) {
-    /** A name and its newest certificate. [organization] is empty where the issuer gives none; the days count from 1970-01-01 UTC. */
+    /** A name and its newest certificate. [organization] is empty where the issuer gives none; the days count from 1970-01-01 UTC. A name that comes without its certificate has no issuer, 0 for [created], and in [expires] the day it was seen. */
     data class Name(val name: String, val organization: String, val issuer: String, val created: Long, val expires: Long) {
         /** No date can be drawn for the days a damaged file can hold. */
         val ends: LocalDate get() = LocalDate.ofEpochDay(expires.coerceAtMost(LAST_DAY))
 
+        val isOnlySeen get() = created == 0L
+
         /** The last day a certificate holds is counted whole. */
-        fun isOver(now: Instant) = expires < Math.floorDiv(now.epochSecond, 86_400L)
+        fun isOver(now: Instant) = !isOnlySeen && expires < Math.floorDiv(now.epochSecond, 86_400L)
     }
 
     /** Cut short, altered, or of a version this can't read. */

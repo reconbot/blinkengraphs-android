@@ -382,7 +382,7 @@ private fun NamesCard(reading: Read<CertificateNames>?, now: Instant) {
                     Copies(shown, Modifier.fillMaxWidth()) {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Words(shown, weight = FontWeight.Medium, anywhere = true)
-                            Note(listOf(n.organization.ifEmpty { n.issuer }.printable(100, lines = 1), "${if (n.isOver(now)) "expired" else "expires"} ${day(n.ends)}").filter { it.isNotEmpty() }.joinToString())
+                            Note(listOf(n.organization.ifEmpty { n.issuer }.printable(100, lines = 1), "${if (n.isOnlySeen) "seen" else if (n.isOver(now)) "expired" else "expires"} ${day(n.ends)}").filter { it.isNotEmpty() }.joinToString())
                         }
                     }
                 }

@@ -10,3 +10,4 @@ The owner wants the hostnames that public certificates name under a domain in ev
 - **`CertificateIndex` checks every count and length before using it,** and keeps only the pages, blocks and issuers a search needs, because a damaged file can list millions. A test reads thousands of damaged files.
 - **Asked when Domain is opened,** for the domain and not the typed name.
 - **The card says what the list isn't:** complete, or proof that a name is in use. It draws 40 names at a time.
+- **A name can come without its certificate,** with 0 for the day created. The card then says the day it was seen, and never that it expired.

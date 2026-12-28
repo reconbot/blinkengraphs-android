@@ -62,13 +62,16 @@ class CertificateNamesTest {
     @Test fun plainPartsWithAnyNumbersAreRead() {
         fun little(n: Long, size: Int) = ByteArray(size) { (n shr (8 * it)).toByte() }
         // A file whose parts aren't packed, so that each number in it can be anything.
-        fun file(root: ByteArray, page: ByteArray, names: Long = 1, blocks: Long = 1) =
-            "CTNI".toByteArray() + little(1, 2) + little(1024, 2) + little(names, 8) + little(blocks, 4) + little(4, 4) + little(root.size.toLong(), 4) + "O\tN\n".toByteArray() + root + page
+        fun file(root: ByteArray, page: ByteArray, names: Long = 1, blocks: Long = 1, issuers: String = "O\tN\n") =
+            "CTNI".toByteArray() + little(1, 2) + little(1024, 2) + little(names, 8) + little(blocks, 4) + little(issuers.length.toLong(), 4) + little(root.size.toLong(), 4) + issuers.toByteArray() + root + page
         fun bytes(vararg b: Int) = ByteArray(b.size) { b[it].toByte() }
         val huge = bytes(255, 255, 255, 255, 255, 255, 255, 127)
         val block = bytes(0, 5) + "a\u0001com".toByteArray() + bytes(0, 1, 0, 1)
         val good = file(bytes(0, 0, 3, block.size), bytes(0, 0, block.size) + block)
         assertEquals(listOf(CertificateNames.Name("com.a", "O", "N", 1, 2)), search(good, "com.a", plain).names)
+        // A name without its certificate: an empty issuer, and 0 for the day created.
+        val seen = bytes(0, 5) + "a\u0001com".toByteArray() + bytes(0, 0, 0, 9)
+        assertEquals(listOf(CertificateNames.Name("com.a", "", "", 0, 9)), search(file(bytes(0, 0, 3, seen.size), bytes(0, 0, seen.size) + seen, issuers = "\t\n"), "com.a", plain).names)
         val bad = listOf(
             file(bytes(0, 0) + huge + huge, bytes()), file(bytes(0, 0, 11) + huge, bytes(0, 0) + huge), file(bytes(0, 0, 3, 1), bytes(0, 0, 1)), file(bytes(), bytes(), -1, 0xFFFFFFFF),
             file(bytes(), bytes(), 1L shl 42, 0xFFFFFFFF), file(bytes(9, 0, 3, 1), bytes()), file(bytes(0, 0, 3, block.size + 1), bytes(0, 0, block.size) + block),
@@ -93,6 +96,7 @@ class CertificateNamesTest {
         assertEquals(LocalDate.of(2026, 12, 29), name.ends)
         assertFalse(name.isOver(Instant.parse("2026-12-29T23:59:59Z")))
         assertTrue(name.isOver(Instant.parse("2026-12-30T00:00:00Z")))
+        assertFalse(name.copy(created = 0).isOver(Instant.parse("2027-12-30T00:00:00Z")))
         assertEquals(4707, name.copy(expires = UInt.MAX_VALUE.toLong()).ends.year)
     }
 }
