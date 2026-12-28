@@ -11,11 +11,11 @@ Type a site or an address, or leave it on Cloudflare. blinkengraphs checks it ev
 The same box looks up the site's domain and email: the companies that run its website, address, DNS and mail, what the website was made with, registration, name servers, DNS records with every TXT record, SPF, DMARC, DKIM, the brand logo (BIMI) and its certificate, and whether its mail servers answer. **Services** tries common ports and names the software behind the open ones.
 
 <p align="center">
-  <img align="top" src="https://raw.githubusercontent.com/reconbot/blinkengraphs-android/ci-screenshots/main/isp-loss-top.png" width="230" alt="A provider losing packets, with the path from the phone to Cloudflare colored by loss">
+  <img align="top" src="docs/screenshots/isp-loss-top.png" width="230" alt="A provider losing packets, with the path from the phone to Cloudflare colored by loss">
   &nbsp;
-  <img align="top" src="https://raw.githubusercontent.com/reconbot/blinkengraphs-android/ci-screenshots/main/captive.png" width="230" alt="This network wants you to sign in, with a Sign in button">
+  <img align="top" src="docs/screenshots/captive.png" width="230" alt="This network wants you to sign in, with a Sign in button">
   &nbsp;
-  <img align="top" src="https://raw.githubusercontent.com/reconbot/blinkengraphs-android/ci-screenshots/main/services.png" width="230" alt="Services found on a host, with the software behind each port">
+  <img align="top" src="docs/screenshots/services.png" width="230" alt="Services found on a host, with the software behind each port">
 </p>
 
 <p align="center"><sub>Left to right: a fault at the internet provider, Wi-Fi waiting for a sign-in, and what runs on a server.</sub></p>
@@ -50,7 +50,7 @@ On Android 17 or later, allow access to devices on your local network when the a
 
 | | | |
 |---|---|---|
-| <img src="https://raw.githubusercontent.com/reconbot/blinkengraphs-android/ci-screenshots/main/phone.png" width="220" alt="All clear on Wi-Fi"><br>All clear on Wi-Fi | <img src="https://raw.githubusercontent.com/reconbot/blinkengraphs-android/ci-screenshots/main/offline.png" width="220" alt="Offline"><br>Offline | <img src="https://raw.githubusercontent.com/reconbot/blinkengraphs-android/ci-screenshots/main/settings.png" width="220" alt="Settings"><br>Settings |
+| <img src="docs/screenshots/phone.png" width="220" alt="All clear on Wi-Fi"><br>All clear on Wi-Fi | <img src="docs/screenshots/offline.png" width="220" alt="Offline"><br>Offline | <img src="docs/screenshots/settings.png" width="220" alt="Settings"><br>Settings |
 
 Screenshots are rendered by CI from demo data on every change to `main`.
 
