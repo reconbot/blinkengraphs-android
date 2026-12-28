@@ -255,6 +255,13 @@ class LookupsVectorTest {
         Spec.check("registration-whois", "queries") { Whois.query(it["domain"].string!!, it["server"].string!!)?.decodeToString() }
     }
 
+    @Test fun registrationContacts() {
+        fun shown(contacts: List<Contact>) = contacts.map { obj("roles" to it.roles, "name" to it.name, "organization" to it.organization, "email" to it.email, "phone" to it.phone, "address" to it.address, "form" to it.form) }
+        Spec.check("registration-contacts", "rdap") { shown(Registration.of(it["rdap"].toString())!!.contacts) }
+        Spec.check("registration-contacts", "whois") { shown((Whois.read(it["reply"].string!!, "example.io") as RegistrationReading.Found).registration.contacts) }
+        Spec.check("registration-contacts", "registrar") { Registration.of(it["rdap"].toString())!!.registrarRecord }
+    }
+
     private fun certificate(j: JsonElement?, now: Instant) = j.takeIf { it is JsonObject }?.let {
         Certificate.of(it["subject"].string!!, it["issuer"].string, day(it["starts"].string)!!, day(it["expires"].string)!!, it["trusted"].bool!!, it["named"].bool!!, now)
     }

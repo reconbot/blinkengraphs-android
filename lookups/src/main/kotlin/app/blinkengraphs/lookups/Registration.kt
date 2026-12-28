@@ -9,13 +9,17 @@ import app.blinkengraphs.core.strings
 import kotlinx.serialization.json.JsonElement
 import java.time.LocalDate
 
-/** Who registered a domain, and until when. The registrant's own details are left out: most are redacted, and the rest are a person's. */
+/** Who registered a domain, and until when. */
 data class Registration(
     val registrar: String? = null, val registered: LocalDate? = null, val expires: LocalDate? = null, val nameServers: List<String> = emptyList(),
     /** In RDAP's words, such as `client transfer prohibited`. */
     val status: List<String> = emptyList(),
     /** Told by whois, not RDAP. */
     val isWhois: Boolean = false,
+    /** Those that are public. */
+    val contacts: List<Contact> = emptyList(),
+    /** Where the registrar's own record is, if this names it: the registries of .com and .net hold no contacts. */
+    val registrarRecord: String? = null,
 ) {
     companion object {
         /** An RDAP domain object (RFC 9083). */
@@ -25,7 +29,7 @@ data class Registration(
             return Registration(
                 entities(json).firstOrNull { "registrar" in it.roles }?.name?.tidy, date("registration"), date("expiration"),
                 servers(json["nameservers"].items.mapNotNull { it["ldhName"].string }.map(::hostName).sorted()),
-                json["status"].strings.take(Checks.limit("status")).map { it.tidy },
+                json["status"].strings.take(Checks.limit("status")).map { it.tidy }, contacts = Contact.of(json), registrarRecord = Contact.registrar(json),
             )
         }
 

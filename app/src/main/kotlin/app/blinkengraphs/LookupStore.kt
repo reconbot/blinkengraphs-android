@@ -8,6 +8,7 @@ import app.blinkengraphs.core.IpAddress
 import app.blinkengraphs.core.Probe
 import app.blinkengraphs.lookups.Bimi
 import app.blinkengraphs.lookups.CertificateNames
+import app.blinkengraphs.lookups.Contact
 import app.blinkengraphs.lookups.CertificateReading
 import app.blinkengraphs.lookups.Checks
 import app.blinkengraphs.lookups.DkimKey
@@ -77,6 +78,8 @@ class LookupStore(private val scope: CoroutineScope) {
         val owner: OwnerReading? = null, val web: WebHost? = null, val route: MailRoute? = null, val mail: MailHost? = null, val page: PageReading? = null,
         /** Hostnames that public certificates name. */
         val names: Read<CertificateNames>? = null,
+        /** Those the registration publishes, or the registrar where the registry has none. */
+        val contacts: Read<List<Contact>>? = null,
     )
 
     data class Receiving(val server: MailRoute.Server, val reading: MailServerReading)
@@ -148,7 +151,13 @@ class LookupStore(private val scope: CoroutineScope) {
         domain = Domain(found)
         val zone = (found as? Zone.Found)?.zone ?: return@start
         fun set(change: Domain.() -> Domain) { domain = domain?.change() }
-        launch { val r = LookupSockets.registration(zone); set { copy(registration = r) } }
+        launch {
+            val r = LookupSockets.registration(zone)
+            set { copy(registration = r) }
+            val found = (r as? RegistrationReading.Found)?.registration ?: return@launch
+            val contacts = found.registrarRecord?.takeIf { found.contacts.isEmpty() }?.let { Read.of(LookupSockets.contacts(it)) } ?: Read.Got(found.contacts)
+            set { copy(contacts = contacts) }
+        }
         launch {
             val names = ask(zone, RecordType.NS).records.filter { it.type == RecordType.NS }.mapNotNull { (it.value as? Record.Value.Host)?.host?.ifEmpty { null } }.distinct().sorted().take(Checks.servers)
             val readings = names.map { async { LookupSockets.nameServer(it, zone) } }.awaitAll()

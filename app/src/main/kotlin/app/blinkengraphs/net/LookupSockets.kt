@@ -7,6 +7,7 @@ import app.blinkengraphs.lookups.Bimi
 import app.blinkengraphs.lookups.BuiltWith
 import app.blinkengraphs.lookups.Certificate
 import app.blinkengraphs.lookups.CertificateNames
+import app.blinkengraphs.lookups.Contact
 import app.blinkengraphs.lookups.CertificateReading
 import app.blinkengraphs.lookups.Checks
 import app.blinkengraphs.lookups.DnsAnswer
@@ -152,6 +153,9 @@ object LookupSockets {
         }
         return RegistrationReading.Missing
     }
+
+    /** The contacts in a registrar's own record, whose address the registry gave. Null when it didn't answer. */
+    suspend fun contacts(record: String): List<Contact>? = text(record)?.let(Registration::of)?.contacts
 
     private val whoisServers = ConcurrentHashMap<String, Whois.Server>()
 

@@ -41,7 +41,7 @@ object Whois {
         val reader = Reader(hostName(domain))
         lines(reply).forEach(reader::take)
         if (reader.states.any { it in listOf("available", "free", "no object found") }) return RegistrationReading.Missing
-        reader.registration?.let { return RegistrationReading.Found(it) }
+        reader.registration?.let { r -> return RegistrationReading.Found(r.copy(contacts = Contact.of(lines(reply).mapNotNull { l -> (l.content as? Line.Pair)?.let { it.key to it.value } }))) }
         val plain = reply.lowercase()
         return if (absent.any { it in plain }) RegistrationReading.Missing else RegistrationReading.Withheld
     }

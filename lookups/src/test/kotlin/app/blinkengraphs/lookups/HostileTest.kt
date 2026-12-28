@@ -14,6 +14,14 @@ class HostileTest {
         assertEquals("Zoë, Ngọc, 東京 🏠", "Zoë, Ngọc, 東京 🏠".tidy)
     }
 
+    @Test fun contactsCannotFillTheScreen() {
+        val long = "a".repeat(5000)
+        val entities = (0 until 50).joinToString { """{"roles":["registrant","billing"],"vcardArray":["vcard",[["fn",{},"text","$it\u202E$long"],["tel",{},"uri","tel:$long;ext=$long"],["contact-uri",{},"uri","https://$long"],["adr",{},"text",["","",[${List(20) { "\"$long\"" }.joinToString()}],"","","",""]]]]}""" }
+        val contacts = Registration.of("""{"objectClassName":"domain","entities":[$entities]}""")!!.contacts
+        assertEquals(8, contacts.size)
+        for (line in contacts.flatMap { it.lines }) assertTrue("${line.length}", line.length < 1300 && '\u202E' !in line)
+    }
+
     /** 64 names of nothing but pointers, each to labels far past what a name may hold. */
     @Test fun aNamePastItsLimitIsNoName() {
         fun message(labels: Int): ByteArray {
@@ -85,7 +93,7 @@ class HostileTest {
             Spec.bytes("vectors/lookups/bimi/logo.svg") to { b -> BrandLogo.of(b) },
             text("registration-whois").decodeToString().replace("\\n", "\n").toByteArray() to { b -> Whois.read(b.decodeToString(), "example.com"); Whois.server(b.decodeToString()) },
             text("registration-rdap") to { b -> Registration.of(b.decodeToString()); NetworkOwner.of(b.decodeToString()); InternetProvider.name(b.decodeToString()) },
-            """{"objectClassName":"domain","entities":[{"roles":["registrar"],"vcardArray":["vcard",[["fn",{},"text","A"]]]}],"events":[{"eventAction":"expiration","eventDate":"2030-01-01"}],"status":["a"]}""".toByteArray() to { b -> Registration.of(b.decodeToString()) },
+            """{"objectClassName":"domain","entities":[{"roles":["registrar"],"vcardArray":["vcard",[["fn",{},"text","A"]]]},{"roles":["registrant"],"vcardArray":["vcard",[["fn",{},"text","A"],["org",{},"text",["B","C"]],["tel",{"type":["voice"]},"uri","tel:+1;ext=2"],["adr",{"cc":"US","label":"a\\nb"},"text",["","",["1","2"],"","","",""]]]]}],"links":[{"rel":"related","type":"application/rdap+json","href":"https://a.b/"}],"events":[{"eventAction":"expiration","eventDate":"2030-01-01"}],"status":["a"]}""".toByteArray() to { b -> Registration.of(b.decodeToString()) },
             """{"services":[[["192.0.2.0/24","2001:db8::/32","1-9","com"],["https://example.com/"]]]}""".toByteArray() to { b ->
                 val t = b.decodeToString(); RdapList.Networks(t).url("192.0.2.1"); RdapList.Numbers(t).url("AS5"); RdapList.Domains(t).url("a.com")
             },
