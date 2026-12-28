@@ -36,7 +36,7 @@ On Android 17 or later, allow access to devices on your local network when the a
 ## What it shows
 
 - **Target:** any host name, address, `host:port` or pasted link, in the box at the top. Recent targets, Cloudflare, Google and your router are one tap away.
-- **Verdict:** names the fault, following the [spec's rules](https://github.com/reconbot/blinkengraphs/blob/main/rules/verdict.md): your router or Wi-Fi, your provider, IPv4 or IPv6 broken, DNS, blocked ping, a VPN, a sign-in page, or no network at all. When your network is fine and the target isn't, it says so. Tap it for every step it checked, in order, and what each one read.
+- **Verdict:** names the fault, following the [spec's rules](https://github.com/reconbot/blinkengraphs/blob/main/rules/verdict.md): your router or Wi-Fi, your provider, somewhere on the way to the internet when your router ignores ping, IPv4 or IPv6 broken, DNS, blocked ping, a VPN, a sign-in page, or no network at all. When your network is fine and the target isn't, it says so. Tap it for every step it checked, in order, and what each one read.
 - **Path:** your device, your router, your provider by name and the target, each with its latency and loss.
 - **Checks:** ping and HTTPS over IPv4 and IPv6, DNS, and a TCP port if you give one, on one graph of the last minute that scrolls back through 15.
 - **Hop Trace:** mtr-style, to the target, with router names and a latency graph per hop.
