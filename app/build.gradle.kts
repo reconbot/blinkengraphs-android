@@ -8,7 +8,7 @@ val versionText = rootDir.resolve("version.txt").readText().trim()
 
 android {
     namespace = "app.blinkengraphs"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
 
     defaultConfig {
         applicationId = "net.rbrtr.blinkengraphs"
@@ -23,20 +23,12 @@ android {
 
     buildFeatures { compose = true; buildConfig = true }
 
-    // The key is the owner's, from CI's secrets. Without it a release build is unsigned.
-    val keystore = providers.environmentVariable("ANDROID_KEYSTORE").orNull
-    if (keystore != null) signingConfigs.create("release") {
-        storeFile = file(keystore)
-        storePassword = providers.environmentVariable("ANDROID_KEYSTORE_PASSWORD").get()
-        keyAlias = providers.environmentVariable("ANDROID_KEY_ALIAS").get()
-        keyPassword = providers.environmentVariable("ANDROID_KEY_PASSWORD").get()
-    }
     buildTypes {
+        // Unsigned: release.yml signs it in a job that runs none of this repo's code (docs/adr/0008).
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            signingConfig = signingConfigs.findByName("release")
         }
     }
 
@@ -46,7 +38,11 @@ android {
     }
     packaging { resources { excludes += listOf("META-INF/{AL2.0,LGPL2.1}", "META-INF/versions/**", "DebugProbesKt.bin") } }
     testOptions { unitTests { isIncludeAndroidResources = true } }
-    lint { warningsAsErrors = true; disable += listOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion") }
+    lint {
+        warningsAsErrors = true
+        // A new library's release is no fault of the change being checked; and Words takes its size and color, given at nearly every call, before its modifier.
+        disable += listOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "ModifierParameter")
+    }
 }
 
 kotlin { compilerOptions { allWarningsAsErrors = true } }

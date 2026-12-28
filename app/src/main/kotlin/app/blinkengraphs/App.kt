@@ -176,14 +176,6 @@ class AppModel(private val context: Context, /** False for demo data, which stan
     val speed = SpeedTest(scope, defaults)
     private var isStarted = false
 
-    init {
-        if (live) {
-            scope.launch { engine.snapshot.collect { snapshot = it; nameProvider(it) } }
-            scope.launch { engine.names.collect { names = it } }
-            scope.launch { engine.addresses.collect { addresses = it } }
-        }
-    }
-
     fun start() {
         if (!live || isStarted) return
         isStarted = true
@@ -249,6 +241,15 @@ class AppModel(private val context: Context, /** False for demo data, which stan
         if (asn == null || provider != null || now() - (asked[asn] ?: 0.0) < 300) return
         asked[asn] = now()
         scope.launch { LookupSockets.network(asn)?.let(InternetProvider::name)?.let { registered[asn] = it } }
+    }
+
+    // Last, because the first value is handled before the constructor goes on, and that reads every property above.
+    init {
+        if (live) {
+            scope.launch { engine.snapshot.collect { snapshot = it; nameProvider(it) } }
+            scope.launch { engine.names.collect { names = it } }
+            scope.launch { engine.addresses.collect { addresses = it } }
+        }
     }
 
     // MARK: Report

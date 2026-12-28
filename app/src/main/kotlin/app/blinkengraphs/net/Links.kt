@@ -91,7 +91,7 @@ class LinkWatcher(context: Context, private val changed: () -> Unit) {
     val kinds: List<LinkKind>
         get() = listOfNotNull(
             LinkKind.WIFI,
-            LinkKind.CELLULAR.takeIf { packages.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_DATA) || packages.hasSystemFeature(PackageManager.FEATURE_TELEPHONY) },
+            LinkKind.CELLULAR.takeIf { packages.hasSystemFeature(PackageManager.FEATURE_TELEPHONY) },
             LinkKind.ETHERNET.takeIf { packages.hasSystemFeature(PackageManager.FEATURE_ETHERNET) || synchronized(this) { seen.values.any { kind(it.capabilities) == LinkKind.ETHERNET } } },
         )
 

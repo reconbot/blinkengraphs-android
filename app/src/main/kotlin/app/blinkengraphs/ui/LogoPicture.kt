@@ -1,5 +1,6 @@
 package app.blinkengraphs.ui
 
+import android.annotation.SuppressLint
 import android.graphics.Color
 import android.util.Base64
 import android.webkit.WebView
@@ -20,6 +21,8 @@ import androidx.compose.ui.viewinterop.AndroidView
  * Android has no public API that draws an SVG file, so a WebView does. As an `<img>` it can't run scripts or load anything
  * (https://www.w3.org/TR/SVG2/conform.html#secure-static-mode); the policy and the settings say so again.
  */
+// Seen and never pressed: its description is the Compose node's.
+@SuppressLint("ClickableViewAccessibility")
 @Composable
 fun LogoPicture(svg: ByteArray, modifier: Modifier = Modifier) = key(svg) {
     AndroidView(

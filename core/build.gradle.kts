@@ -8,7 +8,6 @@ kotlin {
 }
 
 dependencies {
-
     api(libs.serialization.json)
     testImplementation(libs.junit)
 }

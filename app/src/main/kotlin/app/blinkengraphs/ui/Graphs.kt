@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativePaint
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.contentDescription
@@ -79,14 +80,14 @@ class Series(val probe: Probe, val color: Color, val label: String, val points: 
     }
 }
 
-/** The clock every graph moves by, in seconds, read only while drawing. It stands still at [now] for demo data. */
+/** The clock a graph moves by, in seconds, read only while drawing and set every [stepMs]. It stands still at [now] for demo data. */
 @Composable
-fun clock(live: Boolean, now: Double): State<Double> {
+fun clock(live: Boolean, now: Double, stepMs: Long = 25): State<Double> {
     val clock = remember { mutableDoubleStateOf(now) }
     val stamp by rememberUpdatedState(now)
     LaunchedEffect(live) {
-        // Thirty times a second is under a pixel a step at a minute across the screen.
-        while (live) { withFrameNanos { }; clock.doubleValue = max(AppModel.now(), stamp); delay(25) }
+        // The default, about thirty times a second, is under a pixel a step at a minute across the screen.
+        while (live) { withFrameNanos { }; clock.doubleValue = max(AppModel.now(), stamp); delay(stepMs) }
     }
     if (!live) clock.doubleValue = now
     return clock
@@ -164,7 +165,8 @@ fun LatencyChart(series: List<Series>, s: Snapshot, shown: Double, held: Double,
         ((back - before) / shown * width).toFloat()
     }
     val small = TextStyle(color = p.weak, fontSize = Type.TINY.size, fontFamily = p.font, fontFeatureSettings = "tnum")
-    Canvas(modifier.onSizeChanged { width = max(1, it.width) }.scrollable(scroll, Orientation.Horizontal).semantics { contentDescription = "Latency over the last ${(held / 60).toInt()} minutes" }) {
+    // A layer of its own, so a frame redraws the graph and not the screen around it.
+    Canvas(modifier.graphicsLayer().onSizeChanged { width = max(1, it.width) }.scrollable(scroll, Orientation.Horizontal).semantics { contentDescription = "Latency over the last ${(held / 60).toInt()} minutes" }) {
         draw(frame, clock.value, top.toDouble(), back, measurer, small)
     }
 }
@@ -247,8 +249,9 @@ fun Sparkline(series: Series, now: Double, live: Boolean, modifier: Modifier = M
     }
     val highest = series.runs.maxOf { run -> run.maxOf { it.second } }
     val top by animateFloatAsState(niceCeiling(max(highest, 1.0) * 1.1).toFloat(), tween(400), label = "scale")
-    val clock = clock(live, now)
-    Canvas(modifier) {
+    // Narrow, so ten times a second is still under a pixel a step.
+    val clock = clock(live, now, 100)
+    Canvas(modifier.graphicsLayer()) {
         val t = clock.value
         val w = p.style.lineWidth.dp.toPx()
         clipRect { lines(frame, Rect(0f, w, size.width, size.height - w), top.toDouble(), t, t) { size.width - ((t - it) / frame.span).toFloat() * size.width } }
@@ -263,7 +266,7 @@ fun Sparkline(series: Series, now: Double, live: Boolean, modifier: Modifier = M
 fun HopGraph(rtts: List<Double?>, top: Double, window: Int, color: Color, modifier: Modifier = Modifier, filled: Boolean = true, age: Int? = null, lag: () -> Double = { 0.0 }) {
     val p = LocalPalette.current
     val scale by animateFloatAsState(top.toFloat(), tween(400), label = "scale")
-    Canvas(modifier.clipToBounds()) {
+    Canvas(modifier.graphicsLayer().clipToBounds()) {
         val w = minOf(p.style.lineWidth, 1.5).dp.toPx()
         val behind = lag()
         // Half a line in from each edge, so a peak and the newest dot aren't cut.

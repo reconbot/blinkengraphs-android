@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -54,6 +55,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -152,19 +154,35 @@ fun Copies(text: String, modifier: Modifier = Modifier, content: @Composable () 
     }
 }
 
-/** One of a few, side by side. */
+/** One of a few, side by side. Names too wide for equal shares get a share each by its width, then all shrink together, so none is cut. */
 @Composable
 fun <T> Choice(values: List<T>, chosen: T, name: (T) -> String, modifier: Modifier = Modifier, role: Role = Role.RadioButton, choose: (T) -> Unit) {
     val p = LocalPalette.current
     val shape = RoundedCornerShape(minOf(p.cardRadius.value, 12f).dp)
-    Row(modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(shape).background(p.card).border(1.dp, p.cardEdge, shape).selectableGroup()) {
-        for (v in values) {
-            val on = v == chosen
-            Box(
-                Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp).selectable(on, role = role) { choose(v) }.padding(4.dp)
-                    .clip(shape).background(if (on) p.accent else Color.Transparent).padding(horizontal = 2.dp),
-                Alignment.Center,
-            ) { Words(name(v), Type.ROW, if (on) p.accentText else p.text, weight = if (on) FontWeight.SemiBold else FontWeight.Normal, lines = 1, align = TextAlign.Center) }
+    val measurer = rememberTextMeasurer()
+    val style = TextStyle(fontSize = Type.ROW.size, fontWeight = FontWeight.SemiBold, fontFamily = p.font)
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val density = LocalDensity.current
+        val padding = with(density) { 14.dp.toPx() }
+        val widths = values.map { measurer.measure(name(it), style, softWrap = false, maxLines = 1).size.width + 1f }
+        val isEven = widths.max() + padding <= constraints.maxWidth / values.size
+        val scale = if (isEven) 1f else ((constraints.maxWidth - padding * values.size) / widths.sum()).coerceIn(0.4f, 1f)
+        // By way of pixels: Android enlarges small text more than large, so half the sp isn't half the size.
+        val size = with(density) { (style.fontSize.toPx() * scale).toSp() }
+        Row(Modifier.fillMaxWidth().clip(shape).background(p.card).border(1.dp, p.cardEdge, shape).selectableGroup()) {
+            for ((v, width) in values zip widths) {
+                val on = v == chosen
+                Box(
+                    Modifier.weight(if (isEven) 1f else width * scale + padding).heightIn(min = 48.dp).selectable(on, role = role) { choose(v) }.padding(4.dp)
+                        .clip(shape).background(if (on) p.accent else Color.Transparent).heightIn(min = 40.dp).padding(horizontal = 2.dp),
+                    Alignment.Center,
+                ) {
+                    Text(
+                        name(v), maxLines = 1, softWrap = false, textAlign = TextAlign.Center, color = if (on) p.accentText else p.text,
+                        style = style.copy(fontSize = size, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal),
+                    )
+                }
+            }
         }
     }
 }

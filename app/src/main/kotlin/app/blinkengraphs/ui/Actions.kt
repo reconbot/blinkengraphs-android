@@ -7,13 +7,14 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.core.net.toUri
 
 fun Context.copy(text: String) {
     // One Binder call holds about 1 MB, and a copy shares it. https://developer.android.com/reference/android/os/TransactionTooLargeException
     getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("blinkengraphs", text.take(200_000)))
 }
 
-fun Context.browse(url: String) = open(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+fun Context.browse(url: String) = open(Intent(Intent.ACTION_VIEW, url.toUri()))
 
 /** This app's own page in Android's settings, where a permission refused twice can still be turned on. */
 fun Context.appSettings() = open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))

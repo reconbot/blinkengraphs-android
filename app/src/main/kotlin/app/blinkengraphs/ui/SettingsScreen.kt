@@ -47,6 +47,15 @@ import app.blinkengraphs.BuildConfig
 import app.blinkengraphs.core.Severity
 import app.blinkengraphs.core.Theme
 import java.io.IOException
+import java.io.InputStream
+
+/** `readNBytes`, which came with Android 13. */
+private fun InputStream.upTo(limit: Int): ByteArray {
+    val buffer = ByteArray(limit)
+    var size = 0
+    while (size < limit) { val n = read(buffer, size, limit - size); if (n < 0) break; size += n }
+    return buffer.copyOf(size)
+}
 
 @Composable
 fun SettingsScreen(model: AppModel, done: () -> Unit) {
@@ -59,7 +68,7 @@ fun SettingsScreen(model: AppModel, done: () -> Unit) {
         if (uri == null) return@rememberLauncherForActivityResult
         try {
             // One byte past the limit, so a file too large is refused and not cut.
-            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readNBytes(Theme.MAX_BYTES + 1) } ?: throw IOException()
+            val bytes = context.contentResolver.openInputStream(uri)?.use { it.upTo(Theme.MAX_BYTES + 1) } ?: throw IOException()
             model.addTheme(bytes.decodeToString())
         } catch (e: Theme.Refused) { refusal = e.message } catch (_: Exception) { refusal = "The file couldn't be read." }
     }

@@ -166,6 +166,10 @@ fun PathCard(model: AppModel, s: Snapshot) {
     }
 }
 
+/** At the largest text sizes a row's name needs the width; Latency still draws every line. */
+@Composable
+private fun hasRoomForGraphs() = LocalDensity.current.fontScale < 1.5f
+
 @Composable
 private fun PathRow(model: AppModel, s: Snapshot, stop: Stop, modifier: Modifier) {
     val p = LocalPalette.current
@@ -174,7 +178,7 @@ private fun PathRow(model: AppModel, s: Snapshot, stop: Stop, modifier: Modifier
             Words(stop.name, Type.BODY, weight = FontWeight.SemiBold, lines = 1, overflow = TextOverflow.MiddleEllipsis)
             Words(stop.detail, Type.SMALL, p.weak, lines = 1, overflow = TextOverflow.MiddleEllipsis)
         }
-        Box(Modifier.size(76.dp, 26.dp)) {
+        if (hasRoomForGraphs()) Box(Modifier.size(76.dp, 26.dp)) {
             val series = stop.probe?.let { Series.lastMinute(s, it, stop.color) }
             if (series != null) Sparkline(series, s.now, model.live, Modifier.matchParentSize())
             if (stop.hop != null) SweepGraph(model, s, stop.hop, stop.color, Modifier.matchParentSize())
@@ -294,7 +298,7 @@ private fun CheckLine(model: AppModel, s: Snapshot, row: TargetReading.Row, line
             // Not the DNS server this device uses: the target, asked as if it were one.
             if (row.item.check == Check.DNS) Words("asked at ${row.item.probe.host}", Type.SMALL, p.weak, lines = 1, overflow = TextOverflow.MiddleEllipsis)
         }
-        val recent = if (line == null) null else Series.lastMinute(s, row.item.probe, line.color)
+        val recent = if (line == null || !hasRoomForGraphs()) null else Series.lastMinute(s, row.item.probe, line.color)
         if (recent != null) Sparkline(recent, s.now, model.live, Modifier.size(84.dp, 26.dp))
         when (val state = row.state) {
             is TargetReading.State.Measured -> Figures(if (state.stats.loss >= 1) "no answer" else figure(state.stats.rttMs), p.text, state.stats.loss, Type.ROW)
