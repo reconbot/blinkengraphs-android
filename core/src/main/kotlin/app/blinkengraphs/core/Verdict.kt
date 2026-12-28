@@ -3,7 +3,7 @@ package app.blinkengraphs.core
 import java.util.Locale
 
 enum class FaultDomain(val text: String) {
-    LOCAL_LOAD("LocalLoad"), LAN("Lan"), ISP("Isp"), DNS("Dns"), REMOTE("Remote"), ICMP_FILTERING("IcmpFiltering"),
+    LOCAL_LOAD("LocalLoad"), LAN("Lan"), ISP("Isp"), INTERNET("Internet"), DNS("Dns"), REMOTE("Remote"), ICMP_FILTERING("IcmpFiltering"),
     SELF_SATURATION("SelfSaturation"), OFFLINE("Offline"), VPN("Vpn"), CAPTIVE_PORTAL("CaptivePortal"),
     CLEAR("Clear"), PAUSED("Paused"), CHECKING("Checking"),
 }
@@ -122,6 +122,15 @@ object Verdict {
         private val best get() = internet.minBy { it.shown }
         private val worst get() = internet.maxBy { it.shown }
 
+        /** Loss on the local network then looks the same as the provider's. */
+        private val gatewayUnseen get() = gateway.isEmpty() || gatewayLoss >= 1
+
+        /** Whose loss is told: the worst ping's, since one late packet fails a whole HTTPS check (spec "Whose loss rule 5 tells"). */
+        private fun toldLoss(): Reading {
+            val (icmp, https) = internet.partition { it.role.isIcmp }
+            return (if (icmp.any { it.loss < 0.5 }) icmp else https.ifEmpty { icmp }).maxBy { it.shown }
+        }
+
         /** What the local network loses, everything past the Gateway loses too (spec "Loss past the Gateway"). */
         private fun past(m: Reading) = if (lanUnstable && gatewayLoss < 1) maxOf(0.0, 1 - (1 - m.loss) / (1 - gatewayLoss)) else m.loss
         private fun least(ms: List<Reading>) = ms.minOfOrNull { it.loss } ?: 1.0
@@ -200,12 +209,15 @@ object Verdict {
             else if (icmp.all { it.loss >= 0.5 } && https.any { it.loss < 0.05 }) {
                 return fire(Step.PING, Rule.ICMP_FILTERED, if (vpn) FaultDomain.VPN else FaultDomain.ICMP_FILTERING, Severity.WARN, "${if (vpn) "Your VPN" else "This network"} blocks ping; the web works")
             } else pass(Step.PING)
-            val worst = worst
-            if (worst.loss >= 0.05 && internet.all { past(it) >= 0.05 }) {
-                return fire(Step.ISP, Rule.ISP_LOSS, blame, if (past(worst) >= 0.2) Severity.CRIT else Severity.WARN,
-                    "Your ${if (vpn) "VPN" else "provider"} is losing ${percent(worst.loss)} of packets")
+            if (internet.all { past(it) >= 0.05 }) {
+                val told = toldLoss()
+                val severity = if (past(told) >= 0.2) Severity.CRIT else Severity.WARN
+                val loss = percent(told.loss)
+                return if (gatewayUnseen && !vpn) fire(Step.ISP, Rule.ISP_LOSS, FaultDomain.INTERNET, severity, "Losing $loss of packets on the way to the internet")
+                else fire(Step.ISP, Rule.ISP_LOSS, blame, severity, "Your ${if (vpn) "VPN" else "provider"} is losing $loss of packets")
             }
             pass(Step.ISP)
+            val worst = worst
             // Hosts, not members: ping lost to a host whose HTTPS is fine is not that host's problem.
             val good = internet.firstOrNull { it.loss < 0.05 && it.probe.host != worst.probe.host }
             if (past(worst) >= 0.05 && good != null) {
