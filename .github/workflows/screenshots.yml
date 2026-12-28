@@ -1,0 +1,97 @@
+name: Screenshots
+
+# Every screen from demo data (docs/adr/0007), published to the ci-screenshots branch under the commit's SHA,
+# and `main/` for main, which the READMEs show. Posted on the pull request, as the other apps do.
+on:
+  # Opt-in: the `screenshots` label renders a pull request, then every later push until the label comes off.
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths: ['**', '!**/*.md', '!docs/**', '!.github/**', .github/workflows/screenshots.yml]
+  push:
+    branches: [main]
+    paths: ['**', '!**/*.md', '!docs/**', '!.github/**', .github/workflows/screenshots.yml]
+  workflow_dispatch:
+
+concurrency:
+  group: screenshots-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}${{ github.event.action == 'labeled' && github.event.label.name != 'screenshots' && '-other-label' || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    if: >-
+      ${{ github.event_name == 'pull_request'
+      && contains(github.event.pull_request.labels.*.name, 'screenshots')
+      && (github.event.action != 'labeled' || github.event.label.name == 'screenshots')
+      || github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'chore(main): release ')
+      || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: true
+      - run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      - run: ./gradlew :app:recordRoborazziDebug --tests '*Screenshots'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: screenshots
+          path: app/build/screenshots/*.png
+          retention-days: 7
+
+  publish:
+    needs: render
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: screenshots
+          path: out
+      - name: Push to ci-screenshots branch
+        env:
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          git init -q pub && cd pub
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          # Runs for a PR and for main can push at once; on a rejected push, redo the commit on the new tip.
+          for attempt in 1 2 3 4 5; do
+            git fetch -q --depth 1 origin ci-screenshots && git checkout -q --detach -f FETCH_HEAD || git checkout -q --orphan ci-screenshots
+            mkdir -p "$SHA" && cp ../out/*.png "$SHA/"
+            git add "$SHA"
+            if [ "${{ github.event_name }}" != pull_request ] && [ "$GITHUB_REF" = refs/heads/main ]; then
+              rm -rf main && mkdir main && cp ../out/*.png main/ && git add -A main
+            fi
+            git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "screenshots $SHA"
+            git push -q origin HEAD:ci-screenshots && break
+            [ "$attempt" = 5 ] && exit 1
+            sleep $((attempt * 3))
+          done
+          prefix="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/ci-screenshots/$SHA"
+          for f in ../out/*.png; do
+            n=$(basename "$f" .png)
+            echo "<a href=\"$prefix/$n.png\"><img src=\"$prefix/$n.png\" width=\"200\" align=\"top\" alt=\"$n\"></a>"
+          done > ../index.md
+          { echo "## Screenshots"; cat ../index.md; } >> "$GITHUB_STEP_SUMMARY"
+      - if: github.event_name == 'pull_request'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          script: |
+            const marker = '<!-- blinkengraphs-screenshots -->';
+            const body = `${marker}\n## Screenshots (${context.payload.pull_request.head.sha.slice(0, 7)})\n\n` +
+              require('fs').readFileSync('index.md', 'utf8');
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            const existing = comments.find(c => c.body.startsWith(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }

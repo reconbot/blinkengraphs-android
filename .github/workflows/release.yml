@@ -1,0 +1,125 @@
+name: release
+# As the other apps: release-please cuts tagged releases, and every push to main rebuilds a rolling
+# main-latest prerelease. docs/adr/0008.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to rebuild and upload the APK to
+        required: true
+
+# Never cancel: a cancelled run can leave a release without its APK. A release has a group of its own:
+# in the shared one the next merge cancels it if it is still waiting.
+concurrency:
+  group: "release-${{ inputs.tag || startsWith(github.event.head_commit.message, 'chore(main): release ') && github.sha || github.ref }}"
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release-please:
+    if: github.event_name == 'push'
+    concurrency:
+      group: release-please
+      queue: max
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    outputs:
+      created: ${{ steps.rp.outputs.release_created }}
+      tag: ${{ steps.rp.outputs.tag_name }}
+    steps:
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5
+        id: rp
+        with:
+          # Only the release commit's own run may tag it: another run would build the wrong commit.
+          skip-github-release: "${{ !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+
+  build:
+    needs: release-please
+    # A docs, ci or test commit ships the same app, so main-latest stays as it is.
+    if: >-
+      ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.release-please.outputs.created == 'true'
+      || !(startsWith(github.event.head_commit.message, 'docs') || startsWith(github.event.head_commit.message, 'ci')
+      || startsWith(github.event.head_commit.message, 'test'))) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.tag || github.sha }}
+          submodules: true
+      - run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      - run: ./gradlew :app:assembleRelease
+      - run: mkdir dist && cp app/build/outputs/apk/release/app-release-unsigned.apk dist/blinkengraphs-unsigned.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: unsigned
+          path: dist/
+          retention-days: 3
+
+  publish:
+    needs: [release-please, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    # A release and a merge can finish together, and both change main-latest.
+    concurrency:
+      group: publish
+      queue: max
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Holds the signing key, for main only. Nothing from this repo runs here.
+    environment: publish
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag || needs.release-please.outputs.tag }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: unsigned
+          path: dist
+      - name: Sign
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then
+            echo "::warning title=Not signed::The publish environment has no signing key, so Android won't install this APK (docs/signing.md)."
+            exit 0
+          fi
+          key="$RUNNER_TEMP/key.jks"
+          trap 'rm -f "$key"' EXIT
+          base64 -d <<< "$KEYSTORE" > "$key"
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" sign --ks "$key" --ks-pass env:KEYSTORE_PASSWORD --out dist/blinkengraphs.apk dist/blinkengraphs-unsigned.apk
+          "$tools/apksigner" verify --print-certs dist/blinkengraphs.apk
+          rm -f dist/blinkengraphs-unsigned.apk dist/*.idsig
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: dist/*.apk
+      - name: Rolling main-latest prerelease
+        if: github.event_name == 'push'
+        run: |
+          # A release can finish before the merge it follows; main-latest only moves forward.
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/main-latest...$GITHUB_SHA" --jq .status) || status=
+          if [ "$status" = behind ]; then
+            echo "main-latest is already newer than $GITHUB_SHA."
+            exit 0
+          fi
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/main-latest" -f sha="$GITHUB_SHA" -F force=true --silent \
+            || gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/tags/main-latest -f sha="$GITHUB_SHA" --silent
+          gh release view main-latest >/dev/null 2>&1 || gh release create main-latest --prerelease --verify-tag \
+            --title "main (rolling)" --notes "Latest build of main. Verify it with: gh attestation verify <apk> -R $GITHUB_REPOSITORY"
+          gh release upload main-latest dist/*.apk --clobber
+      - if: needs.release-please.outputs.created == 'true' || inputs.tag
+        run: gh release upload "$TAG" dist/*.apk --clobber
