@@ -37,7 +37,16 @@ android {
         targetCompatibility = JavaVersion.VERSION_21
     }
     packaging { resources { excludes += listOf("META-INF/{AL2.0,LGPL2.1}", "META-INF/versions/**", "DebugProbesKt.bin") } }
-    testOptions { unitTests { isIncludeAndroidResources = true } }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            // Robolectric downloads Android itself while the tests run: from the mirror too (settings.gradle.kts).
+            all {
+                it.systemProperty("robolectric.dependency.repo.id", "maven-central-mirror")
+                it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+            }
+        }
+    }
     lint {
         warningsAsErrors = true
         // A new library's release is no fault of the change being checked; and Words takes its size and color, given at nearly every call, before its modifier.
