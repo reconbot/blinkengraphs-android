@@ -26,7 +26,7 @@ Inspired by [gping](https://github.com/orf/gping) and [mtr](https://www.bitwizar
 
 It needs Android 12 or later, on a phone or tablet. It isn't on Google Play.
 
-1. On the device, download `blinkengraphs.apk` from the [releases](https://github.com/reconbot/blinkengraphs-android/releases). The rolling `main-latest` prerelease carries the newest build.
+1. On the device, download `blinkengraphs.apk` from the [releases](https://github.com/reconbot/blinkengraphs-android/releases). The newest prerelease there carries the newest build.
 2. Open it, and let your browser install apps when Android asks.
 
 A file named `blinkengraphs-unsigned.apk` is a build made without the signing key, which Android refuses to install; [build it yourself](#building) instead.
