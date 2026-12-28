@@ -42,7 +42,7 @@ On Android 17 or later, allow access to devices on your local network when the a
 - **Hop Trace:** mtr-style, to the target, with router names and a latency graph per hop.
 - **Public Address:** Wi-Fi or cellular, your provider, and the IPv4 and IPv6 addresses the internet sees.
 - **Speed:** a test on a button, up to 200 MB down and 100 MB up.
-- **Domain and Email:** who runs the site, its registration, certificate, name servers and records, and whether its mail is set up to arrive and hard to forge.
+- **Domain and Email:** who runs the site, its registration and public contacts, certificate, name servers and records, and whether its mail is set up to arrive and hard to forge.
 - **Services:** a button tries 40 common ports on the target and names what answers.
 - **Advanced:** which connection to use (automatic, Wi-Fi or cellular), how often to check, the IP version, and which checks run.
 - **Themes:** blinkengraphs and eleven others, for light and for dark, or your own Theme file.
@@ -74,6 +74,7 @@ Besides your target, the app contacts only these hosts. The Diagnostics and Publ
 | `speed.cloudflare.com` | The speed test, only when you press Test speed: up to 200 MB down and 100 MB up |
 | `1.1.1.1` and `8.8.8.8` | Domain view: DNS queries for the target, to compare with its own name servers, and for DNSSEC |
 | `data.iana.org`, and the registries it names for the domain and the address | Registration details, and who runs the target's address, over RDAP |
+| The domain's registrar, where its registry names it | Domain view: the domain's public contacts, over RDAP, when the registry holds none, as for .com and .net |
 | `data.iana.org`, and the registry it names for the number | Your provider's name, over RDAP, when its AS number isn't one the app knows |
 | The target's web server, and where it redirects to | Domain view: a request for the front page's headers and one for the page, to tell who hosts the site and what it was made with |
 | `d37sbxc5x7y74r.cloudfront.net` (this project's, on Amazon CloudFront) | Domain view: parts of the certificate index, to list the hostnames under the domain. The domain isn't sent |

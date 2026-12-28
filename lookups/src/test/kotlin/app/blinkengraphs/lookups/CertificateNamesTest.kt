@@ -25,13 +25,18 @@ class CertificateNamesTest {
 
     private fun name(j: JsonElement?) = CertificateNames.Name(j["name"].string!!, j["organization"].string!!, j["issuer"].string!!, j["created"].int!!.toLong(), j["expires"].int!!.toLong())
 
-    @Test fun searchesFindWhatTheSpecExpects() = runBlocking {
-        val cases = Spec.json("vectors/certificate-names/search.json")["cases"].items
+    @Test fun searchesFindWhatTheSpecExpects() = searches("certificate-names")
+
+    /** Names known only by the day they were seen. */
+    @Test fun aRealCertificateReplacesTheDayANameWasSeen() = searches("certificate-names-seen")
+
+    private fun searches(folder: String) = runBlocking {
+        val cases = Spec.json("vectors/$folder/search.json")["cases"].items
         assertTrue(cases.isNotEmpty())
         for (c in cases) {
             val said = c["name"].string
             val asked = java.util.concurrent.ConcurrentLinkedQueue<String>()
-            val found = CertificateNames.search(c["domain"].string!!, c["blocks"].int!!) { path, range -> if (range != null) asked += path; cut(file(path), range) }
+            val found = CertificateNames.search(c["domain"].string!!, c["blocks"].int!!) { path, range -> if (range != null) asked += path; cut(Spec.bytes("vectors/$folder/$path"), range) }
             val e = c["expected"]
             assertEquals(said, e["more"].bool, found.more)
             if ("names" in e) assertEquals(said, e["names"].items.map(::name), found.names)

@@ -18,6 +18,7 @@ import app.blinkengraphs.lookups.BuiltWith
 import app.blinkengraphs.lookups.Certificate
 import app.blinkengraphs.lookups.CertificateNames
 import app.blinkengraphs.lookups.CertificateReading
+import app.blinkengraphs.lookups.Contact
 import app.blinkengraphs.lookups.DkimKey
 import app.blinkengraphs.lookups.Dmarc
 import app.blinkengraphs.lookups.DnsAnswer
@@ -173,6 +174,10 @@ enum class Demo(val target: String) {
                 Triple("example.com", -30L, 90L), Triple("*.example.com", -12L, 90L), Triple("mail.example.com", -200L, 199L), Triple("shop.example.com", -30L, 90L),
                 Triple("staging.shop.example.com", -95L, 90L), Triple("vpn.example.com", -8L, 6L),
             ).map { (name, made, lasts) -> CertificateNames.Name(name, "Example Trust Services", "Example CA R1", at.epochSecond / 86400 + made, at.epochSecond / 86400 + made + lasts) } + CertificateNames.Name("wiki.example.com", "", "", 0, at.epochSecond / 86400 - 45), more = false)),
+            LookupStore.Read.Got(listOf(
+                Contact(listOf(Contact.Role.REGISTRANT, Contact.Role.ADMINISTRATIVE), "A Person", "Example Company", "person@example.com", "+1.2025550100", "1 Example Street, Springfield, NY, 10001, US"),
+                Contact(listOf(Contact.Role.TECHNICAL), "Example Privacy Service", form = "https://registrar.example/contact"),
+            )),
         )
         model.lookups.email = LookupStore.Email(
             "example.com", MailRoute.Servers(mx), mx.mapIndexed { i, s -> LookupStore.Receiving(s, MailServerReading.Greeted(38.0 + 9 * i, true)) }, MailReach.All,

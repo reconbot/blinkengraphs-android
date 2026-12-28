@@ -39,6 +39,7 @@ import app.blinkengraphs.lookups.Bimi
 import app.blinkengraphs.lookups.BuiltWith
 import app.blinkengraphs.lookups.Certificate
 import app.blinkengraphs.lookups.CertificateNames
+import app.blinkengraphs.lookups.Contact
 import app.blinkengraphs.lookups.CertificateReading
 import app.blinkengraphs.lookups.DkimKey
 import app.blinkengraphs.lookups.Dmarc
@@ -111,7 +112,7 @@ fun DomainView(model: AppModel, s: Snapshot) {
             LookupHeadline(d.registration?.let { r -> d.servers?.let { n -> d.certificate?.let { c -> d.dnssec?.let { Headline.domain(zone.zone, r, n, c, it, host, now) } } } })
             WhoCard(d, zone.zone)
             BuiltWithCard(d.page, host)
-            RegistrationCard(d.registration)
+            RegistrationCard(d.registration, d.contacts)
             CertificateCard(d.certificate, host, LookupStore.webPort(target), lenient = false, now)
             NameServersCard(d)
             SpreadCard(d.spread)
@@ -256,8 +257,11 @@ private fun BuiltWithCard(reading: PageReading?, host: String) {
     }
 }
 
+private val Contact.Role.shown
+    get() = when (this) { Contact.Role.REGISTRANT -> "registrant"; Contact.Role.ADMINISTRATIVE -> "admin"; Contact.Role.TECHNICAL -> "technical"; Contact.Role.BILLING -> "billing" }
+
 @Composable
-private fun RegistrationCard(reading: RegistrationReading?) {
+private fun RegistrationCard(reading: RegistrationReading?, contacts: Read<List<Contact>>?) {
     val r = (reading as? RegistrationReading.Found)?.registration
     Card("Registration", LocalPalette.current.section("network"), { if (r != null) Note(if (r.isWhois) "whois" else "RDAP") }) {
         when (reading) {
@@ -271,6 +275,12 @@ private fun RegistrationCard(reading: RegistrationReading?) {
                 expires?.let { FactRow("Expires", day(it)) }
                 registered?.let { FactRow("Registered", day(it)) }
                 if (status.isNotEmpty()) FactRow("Status", status)
+                when (contacts) {
+                    null -> EvidenceRow("Contacts", null)
+                    Read.Unanswered -> FactRow("Contacts", "The registrar didn't answer", copies = false)
+                    is Read.Got -> if (contacts.value.isEmpty()) FactRow("Contacts", "Not public", copies = false)
+                        else for (c in contacts.value) FactRow(c.roles.joinToString { it.shown }.replaceFirstChar(Char::uppercase), c.lines)
+                }
             }
         }
     }
