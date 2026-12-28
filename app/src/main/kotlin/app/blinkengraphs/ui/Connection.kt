@@ -178,7 +178,8 @@ private fun PathRow(model: AppModel, s: Snapshot, stop: Stop, modifier: Modifier
             Words(stop.name, Type.BODY, weight = FontWeight.SemiBold, lines = 1, overflow = TextOverflow.MiddleEllipsis)
             Words(stop.detail, Type.SMALL, p.weak, lines = 1, overflow = TextOverflow.MiddleEllipsis)
         }
-        if (hasRoomForGraphs()) Box(Modifier.size(76.dp, 26.dp)) {
+        // Without a graph its room goes to the text: a Wi-Fi name and an address need it.
+        if (hasRoomForGraphs() && (stop.probe != null || stop.hop != null)) Box(Modifier.size(76.dp, 26.dp)) {
             val series = stop.probe?.let { Series.lastMinute(s, it, stop.color) }
             if (series != null) Sparkline(series, s.now, model.live, Modifier.matchParentSize())
             if (stop.hop != null) SweepGraph(model, s, stop.hop, stop.color, Modifier.matchParentSize())
