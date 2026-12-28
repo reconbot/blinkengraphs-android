@@ -16,6 +16,7 @@ import app.blinkengraphs.core.SpeedGrade
 import app.blinkengraphs.lookups.Bimi
 import app.blinkengraphs.lookups.BuiltWith
 import app.blinkengraphs.lookups.Certificate
+import app.blinkengraphs.lookups.CertificateNames
 import app.blinkengraphs.lookups.CertificateReading
 import app.blinkengraphs.lookups.DkimKey
 import app.blinkengraphs.lookups.Dmarc
@@ -168,6 +169,10 @@ enum class Demo(val target: String) {
                 BuiltWith.Tool("WordPress", "6.8", BuiltWith.Kind.SITE, "<meta name=\"generator\">"), BuiltWith.Tool("WooCommerce", "9.1", BuiltWith.Kind.PLUGIN, "/plugins/woocommerce/"),
                 BuiltWith.Tool("Yoast SEO", null, BuiltWith.Kind.PLUGIN, "A comment in the page"), BuiltWith.Tool("nginx", null, BuiltWith.Kind.SERVER, "server: nginx"),
             )), "shop.example.com"),
+            LookupStore.Read.Got(CertificateNames(listOf(
+                Triple("example.com", -30L, 90L), Triple("*.example.com", -12L, 90L), Triple("mail.example.com", -200L, 199L), Triple("shop.example.com", -30L, 90L),
+                Triple("staging.shop.example.com", -95L, 90L), Triple("vpn.example.com", -8L, 6L),
+            ).map { (name, made, lasts) -> CertificateNames.Name(name, "Example Trust Services", "Example CA R1", at.epochSecond / 86400 + made, at.epochSecond / 86400 + made + lasts) }, more = false)),
         )
         model.lookups.email = LookupStore.Email(
             "example.com", MailRoute.Servers(mx), mx.mapIndexed { i, s -> LookupStore.Receiving(s, MailServerReading.Greeted(38.0 + 9 * i, true)) }, MailReach.All,

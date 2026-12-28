@@ -8,7 +8,7 @@
 
 Type a site or an address, or leave it on Cloudflare. blinkengraphs checks it every second, checks your router and provider beside it, and says in plain words where the connection is failing.
 
-The same box looks up the site's domain and email: the companies that run its website, address, DNS and mail, what the website was made with, registration, name servers, DNS records with every TXT record, SPF, DMARC, DKIM, the brand logo (BIMI) and its certificate, and whether its mail servers answer. **Services** tries common ports and names the software behind the open ones.
+The same box looks up the site's domain and email: the companies that run its website, address, DNS and mail, what the website was made with, registration, name servers, DNS records with every TXT record, hostnames that public certificates name, SPF, DMARC, DKIM, the brand logo (BIMI) and its certificate, and whether its mail servers answer. **Services** tries common ports and names the software behind the open ones.
 
 <p align="center">
   <img align="top" src="docs/screenshots/isp-loss-top.png" width="230" alt="A provider losing packets, with the path from the phone to Cloudflare colored by loss">
@@ -76,6 +76,7 @@ Besides your target, the app contacts only these hosts. The Diagnostics and Publ
 | `data.iana.org`, and the registries it names for the domain and the address | Registration details, and who runs the target's address, over RDAP |
 | `data.iana.org`, and the registry it names for the number | Your provider's name, over RDAP, when its AS number isn't one the app knows |
 | The target's web server, and where it redirects to | Domain view: a request for the front page's headers and one for the page, to tell who hosts the site and what it was made with |
+| `d37sbxc5x7y74r.cloudfront.net` (this project's, on Amazon CloudFront) | Domain view: parts of the certificate index, to list the hostnames under the domain. The domain isn't sent |
 | `mta-sts.` and the domain | Email view: its mail encryption policy, where it publishes one |
 | The web servers a domain's BIMI record names, and the revocation lists of the certificate's issuer | Email view: the brand logo and its certificate, where the domain publishes them |
 | The domain's name servers and mail servers, and Microsoft's or Google's sending server where the domain uses their mail | Domain and Email views: DNS queries, and a mail connection that ends before a password or message |
@@ -119,4 +120,4 @@ cd blinkengraphs-android
 
 ## License
 
-[MIT](LICENSE). Service names come from [Recog](https://github.com/rapid7/recog), under its [BSD license](https://github.com/reconbot/blinkengraphs/blob/main/lookups/recog/LICENSE). Icons are Google's Material Icons and patterns are matched by [RE2/J](https://github.com/google/re2j); their licenses are in `licenses/` and in the app's Settings.
+[MIT](LICENSE). Service names come from [Recog](https://github.com/rapid7/recog), under its [BSD license](https://github.com/reconbot/blinkengraphs/blob/main/lookups/recog/LICENSE). Icons are Google's Material Icons and patterns are matched by [RE2/J](https://github.com/google/re2j), and the certificate index is unpacked by [Brotli](https://github.com/google/brotli); their licenses are in `licenses/` and in the app's Settings.

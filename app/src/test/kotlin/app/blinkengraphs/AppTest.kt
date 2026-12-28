@@ -77,6 +77,17 @@ class AppTest {
         assertThrows(IOException::class.java) { runBlocking { Web.get(url, redirects = 2) } }
     }
 
+    @Test fun `part of a file is asked for, and the whole of it left unread`() = serving({ x ->
+        if (x.requestURI.path == "/whole") { x.sendResponseHeaders(200, 0); runCatching { while (true) x.responseBody.write(ByteArray(4096)) }.getOrDefault(Unit) }
+        else { x.sendResponseHeaders(206, 0); x.responseBody.write(x.requestHeaders.getFirst("Range").toByteArray()) }
+    }) { url ->
+        assertEquals("bytes=5-9", runBlocking { Web.get(url, plain = true, range = 5L..9L) }.reply.body.decodeToString())
+        val whole = runBlocking { Web.get("$url/whole", plain = true, range = 5L..9L) }.reply
+        assertEquals(200, whole.status)
+        // What came along with the headers.
+        assertTrue("${whole.body.size}", whole.body.size <= 65_536)
+    }
+
     @Test fun `an endless page stops at the limit`() = serving({ x ->
         x.sendResponseHeaders(200, 0)
         runCatching { while (true) x.responseBody.write(ByteArray(4096)) }.getOrDefault(Unit)

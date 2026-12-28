@@ -7,6 +7,7 @@ import app.blinkengraphs.core.ChosenTarget
 import app.blinkengraphs.core.IpAddress
 import app.blinkengraphs.core.Probe
 import app.blinkengraphs.lookups.Bimi
+import app.blinkengraphs.lookups.CertificateNames
 import app.blinkengraphs.lookups.CertificateReading
 import app.blinkengraphs.lookups.Checks
 import app.blinkengraphs.lookups.DkimKey
@@ -74,6 +75,8 @@ class LookupStore(private val scope: CoroutineScope) {
         /** Empty when the name has none. */
         val addresses: List<String>? = null,
         val owner: OwnerReading? = null, val web: WebHost? = null, val route: MailRoute? = null, val mail: MailHost? = null, val page: PageReading? = null,
+        /** Hostnames that public certificates name. */
+        val names: Read<CertificateNames>? = null,
     )
 
     data class Receiving(val server: MailRoute.Server, val reading: MailServerReading)
@@ -173,6 +176,7 @@ class LookupStore(private val scope: CoroutineScope) {
             set { copy(web = w) }
         }
         launch { val p = LookupSockets.page(host, port); set { copy(page = p) } }
+        launch { val n = LookupSockets.certificateNames(zone); set { copy(names = Read.of(n)) } }
         launch {
             var name = zone
             var route = MailRoute.read(name, ask)
