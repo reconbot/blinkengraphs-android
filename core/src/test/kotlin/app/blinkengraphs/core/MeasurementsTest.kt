@@ -58,6 +58,15 @@ class MeasurementsTest {
         assertNotNull(s.path)
     }
 
+    @Test fun `the step that finds the provider's loss tells the headline's number, and the least loss when it passes`() {
+        val m = started()
+        fun step(s: Snapshot) = s.steps(defaults).single { it.check == "Internet works" }.detail.substringBefore(" lost")
+        assertEquals("0%", step(m.run(103, 110)))
+        val rounds = mutableMapOf<Probe, Int>()
+        val s = m.run(111, 160) { p -> !p.isGateway && rounds.merge(p, 1, Int::plus)!! % (if (p.scheme == Probe.Scheme.ICMP) 3 else 5) == 0 }
+        assertEquals("Your provider is losing ${step(s)} of packets", s.title)
+    }
+
     @Test fun `a new Link starts over, and marks the graph`() {
         val m = started()
         m.run(103, 120) { it.isGateway }
