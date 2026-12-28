@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.0](https://github.com/reconbot/blinkengraphs-android/compare/v0.1.0...v0.2.0) (2026-12-28)
+
+
+### Features
+
+* a domain's hostnames from public certificates ([#5](https://github.com/reconbot/blinkengraphs-android/issues/5)) ([5296961](https://github.com/reconbot/blinkengraphs-android/commit/5296961828beaa9917cb12bde937389d9fa192a8))
+* a domain's public contacts ([#7](https://github.com/reconbot/blinkengraphs-android/issues/7)) ([5b6a308](https://github.com/reconbot/blinkengraphs-android/commit/5b6a308031329656fa836e4b09313df4096d0a3b))
+* provider loss is counted in pings, and blamed on nobody while the router is unseen ([#8](https://github.com/reconbot/blinkengraphs-android/issues/8)) ([713f93e](https://github.com/reconbot/blinkengraphs-android/commit/713f93e3bf8a0f4b54c947531ce5315dfc115d8f))
+
 ## 0.1.0 (2026-12-28)
 
 
