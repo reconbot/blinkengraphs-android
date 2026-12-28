@@ -211,13 +211,18 @@ data class Snapshot(
         defaults.timing, judged::get,
     )
 
+    /** The trace the Path reads: the one over the lead's own IP version, or whichever there is. */
+    val trace: Probe?
+        get() = plan.traces.filter { hops[it]?.isNotEmpty() == true }.let { all -> all.firstOrNull { it.family == reading.lead?.item?.probe?.family } ?: all.firstOrNull() }
+
     /** The router's and the provider's stops stay while nothing is measured, so what is below doesn't jump when they arrive. */
     val path: PathLine?
         get() {
             val lead = reading.lead ?: return null
-            // The trace over the lead's own IP version, or whichever there is.
-            val table = plan.traces.filter { hops[it]?.isNotEmpty() == true }.let { all -> all.firstOrNull { it.family == lead.item.probe.family } ?: all.firstOrNull() }?.let { hops[it] }
-            return PathLine.of(judged[Role.GATEWAY], lead.stats!!, table, target.isLocal)
+            val table = trace?.let(hops::getValue)
+            // The line blames the way there for the target's loss, so with the network fine it is told of none.
+            val stats = lead.stats!!.let { if (shown == TargetJudge.Shown.Network) it else it.copy(loss = 0.0) }
+            return PathLine.of(judged[Role.GATEWAY], stats, table, target.isLocal)
         }
 
     /** The public address card's line for one IP version. */

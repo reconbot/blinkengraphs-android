@@ -306,6 +306,8 @@ internal class Der private constructor(val tag: Int, val content: ByteArray, pri
 
 /** An SVG checked against the profile inboxes accept, SVG Tiny Portable/Secure (https://datatracker.ietf.org/doc/draft-svg-tiny-ps-abrotman/ section 2). */
 class BrandLogo private constructor(
+    /** In bytes, uncompressed. */
+    val size: Int,
     val problems: List<Problem>,
     /** The picture; null when the file isn't an SVG. Anyone can publish one, so draw it only where nothing in it can run or load. */
     val svg: ByteArray?,
@@ -367,8 +369,8 @@ class BrandLogo private constructor(
             val reader = Reader()
             // Entities that hold entities can make a small file endless.
             val parsed = !svg.decodeToString().contains("<!ENTITY") && runCatching { SAXParserFactory.newInstance().newSAXParser().parse(ByteArrayInputStream(svg), reader) }.isSuccess
-            if (!parsed || reader.root != "svg") return BrandLogo(listOf(Problem.NotSvg), null)
-            return BrandLogo(listOfNotNull(
+            if (!parsed || reader.root != "svg") return BrandLogo(svg.size, listOf(Problem.NotSvg), null)
+            return BrandLogo(svg.size, listOfNotNull(
                 Problem.Profile.takeIf { reader.profile != "tiny-ps" || reader.version != "1.2" },
                 Problem.NoTitle.takeIf { reader.title.isBlank() },
                 reader.forbidden.takeIf { it.isNotEmpty() }?.let { Problem.Forbidden(it.toList()) },

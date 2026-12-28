@@ -30,6 +30,7 @@ import app.blinkengraphs.core.Theme
 import app.blinkengraphs.core.ThemeCatalog
 import app.blinkengraphs.core.parseJson
 import app.blinkengraphs.lookups.InternetProvider
+import app.blinkengraphs.lookups.Recog
 import app.blinkengraphs.lookups.tidy
 import app.blinkengraphs.net.LinkWatcher
 import app.blinkengraphs.net.LookupSockets
@@ -68,7 +69,12 @@ class AppModel(private val context: Context, /** False for demo data, which stan
     private fun spec(name: String) = asset("spec/$name")
 
     val defaults = Defaults(parseJson(spec("defaults.json")), parseJson(spec("check-up.json")))
-    val licences: String by lazy { "blinkengraphs and its spec\n\n${asset("LICENSE")}\n\nRecog\n\n${app.blinkengraphs.lookups.Recog.license}" }
+    val licences: String by lazy {
+        listOf(
+            "blinkengraphs" to asset("LICENSE"), "Recog, for naming services" to Recog.license, "RE2/J" to asset("re2j.txt"),
+            "Kotlin, kotlinx, AndroidX and Material Icons" to asset("Apache-2.0.txt"),
+        ).joinToString("\n\n\n") { (name, text) -> "$name\n\n${text.trim()}" }
+    }
 
     // MARK: The person's choices, kept between launches
 

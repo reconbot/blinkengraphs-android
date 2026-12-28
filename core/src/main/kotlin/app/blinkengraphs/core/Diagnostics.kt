@@ -64,6 +64,8 @@ class Defaults(defaults: JsonElement, checkUp: JsonElement) {
         val probe = Probe.of(m["url"].string ?: return@mapNotNull null) ?: return@mapNotNull null
         Member(role, probe, m["label"].string ?: probe.host, m["interval_ms"].int, m["enabled"].bool ?: true)
     }
+    /** Where Sign in sends the browser: plain web, which a Captive Portal answers with its own page (spec rules/verdict.md). */
+    val signInUrl = members.first { it.role == Role.CAPTIVE_PORTAL }.probe.url
     val referenceHosts = diagnostics["reference_hosts"].items.map { ReferenceHost(it["name"].string!!, it["ip4"].string!!, it["ip6"].string!!) }
     val dnsQueryName = defaults["dns_query_name"].string!!
     val systemDnsDomain = defaults["system_dns_domain"].string!!

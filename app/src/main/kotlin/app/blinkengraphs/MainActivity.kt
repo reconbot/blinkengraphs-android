@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import app.blinkengraphs.ui.AppScreen
 
 class MainActivity : ComponentActivity() {
     private val model get() = (application as App).model
@@ -11,7 +12,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { }
+        setContent { AppScreen(model) }
     }
 
     /** It measures only while it can be seen. */

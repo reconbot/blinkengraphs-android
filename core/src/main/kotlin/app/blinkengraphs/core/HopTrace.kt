@@ -7,7 +7,26 @@ data class HopRow(
     val avgMs: Double?, val p95Ms: Double?, val worstMs: Double?,
     /** One entry per sweep, oldest first, null where this Hop timed out or wasn't sent to, so every row's entries line up. */
     val rtts: List<Double?> = emptyList(),
-)
+) {
+    /** The sweep under [x] of a graph [width] wide with room for [window] of them, counted back from the newest; null left of the oldest. */
+    fun age(x: Float, width: Float, window: Int): Int? {
+        if (width <= 0 || window < 2) return null
+        return maxOf(0, Math.round((width - x) / width * (window - 1))).takeIf { it < rtts.size }
+    }
+
+    companion object {
+        /** What a line joins: sweeps by index with their RTT, broken where this Hop didn't answer. */
+        fun runs(rtts: List<Double?>): List<List<Pair<Int, Double>>> = buildList<MutableList<Pair<Int, Double>>> {
+            var broken = true
+            rtts.forEachIndexed { i, rtt ->
+                if (rtt == null) { broken = true; return@forEachIndexed }
+                if (broken) add(mutableListOf())
+                last() += i to rtt
+                broken = false
+            }
+        }
+    }
+}
 
 /** Recording half of a Hop Trace (spec rules/hop-trace.md). Sending the sweeps is the app's. */
 class HopTrace(private val hopWindow: Int, private val latencyWindow: Int) {
