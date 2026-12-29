@@ -19,6 +19,13 @@ class TargetVectorTest {
 
     @Test fun textReadsBack() = Spec.cases("target/read.json") { name, c -> target(c["text"].string!!)?.let { assertEquals(name, it, target(it.text)) } }
 
+    @Test fun aFoundHostnameIsATargetOnlyAsThatSameHost() {
+        for ((text, host) in listOf("Mail.example.com" to "mail.example.com", "ns1.example.net." to "ns1.example.net", "nas.local" to "nas.local"))
+            assertEquals(text, host, ChosenTarget.hostname(text, defaults.presets)?.text)
+        for (text in listOf("*.example.com", "gateway", "google", "Example Hosting, Inc.", "192.0.2.1", "1.1.1.1", "2001:db8::1", "example.com:25", "https://example.com", "user@example.com", "example.com/path", "localhost", ".", ""))
+            assertEquals(text, null, ChosenTarget.hostname(text, defaults.presets))
+    }
+
     @Test fun checks() = Spec.each("target-checks") { name, j ->
         val plan = TargetPlan(target(j["target"].string!!)!!, options(j["options"]), defaults)
         val want = j["expected"]

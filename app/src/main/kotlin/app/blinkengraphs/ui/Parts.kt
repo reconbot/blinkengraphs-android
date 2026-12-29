@@ -238,7 +238,7 @@ fun LookupHeadline(headline: Headline?, waiting: String = "Looking up…") {
     }
 }
 
-/** One thing that was tested, and what came of it. [copies] is what a tap copies: a server's name, or the finding where it holds values. */
+/** One thing that was tested, and what came of it. [copies] is what a tap copies: a server's name, which can also be made the target, or the finding where it holds values. */
 @Composable
 fun CheckRow(level: Headline.Level, name: String, detail: String, value: String = "", copies: String? = null) {
     val p = LocalPalette.current
@@ -252,6 +252,7 @@ fun CheckRow(level: Headline.Level, name: String, detail: String, value: String 
         }
         if (copies != null) Copies(copies.printable(1500), Modifier.weight(1f), words) else Box(Modifier.weight(1f)) { words() }
         if (value.isNotEmpty()) Words(value, lines = 1, color = p.text)
+        if (copies == name) JumpButton(name)
     }
 }
 
@@ -272,18 +273,21 @@ private fun Named(name: String, content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
-/** A name and its value, or several under one name. A tap copies a value; [copies] is false where they only say that there are none. */
+/** A name and its value, or several under one name. A tap copies a value; [copies] is false where they only say that there are none. [jumps]: a value that is a hostname can be made the target. */
 @Composable
-fun FactRow(name: String, values: List<String>, copies: Boolean = true) = Named(name) {
+fun FactRow(name: String, values: List<String>, copies: Boolean = true, jumps: Boolean = false) = Named(name) {
     for (v in values.take(MOST_ROWS)) {
         val shown = v.printable(1500)
-        if (copies) Copies(shown) { Words(shown) } else Words(shown)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (copies) Copies(shown, Modifier.weight(1f, fill = false)) { Words(shown) } else Words(shown)
+            if (jumps) JumpButton(v)
+        }
     }
     More(values.size)
 }
 
 @Composable
-fun FactRow(name: String, value: String, copies: Boolean = true) = FactRow(name, listOf(value), copies)
+fun FactRow(name: String, value: String, copies: Boolean = true, jumps: Boolean = false) = FactRow(name, listOf(value), copies, jumps)
 
 /** A finding, and what it was told from. [value] is null while asking; [copies] is false inside a button of its own. */
 @Composable

@@ -220,6 +220,7 @@ class AppModel(private val context: Context, /** False for demo data, which stan
 
     /** Pulled down: the open view's lookups again. */
     suspend fun reload() {
+        val above = lookups.loadAbove(target, again = true)
         when (view) {
             TargetView.CONNECTION -> if (!target.isLocal) lookups.loadAddress(target.host, target.isPreset, again = true)
             else null
@@ -227,6 +228,7 @@ class AppModel(private val context: Context, /** False for demo data, which stan
             TargetView.EMAIL -> LookupStore.name(target)?.let { lookups.loadEmail(it, again = true) } ?: if (LookupStore.isPlace(target)) lookups.loadMail(target, again = true) else null
             TargetView.SERVICES -> targetAddress?.takeIf { services.sweep(target) != null }?.let { services.start(target, it) }
         }?.join()
+        above?.join()
     }
 
     // MARK: The provider's name

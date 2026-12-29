@@ -23,6 +23,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,6 +67,9 @@ private fun Dashboard(model: AppModel, opened: Opened, settings: () -> Unit) {
     var search by remember { mutableStateOf(opened.search) }
     var refreshing by remember { mutableStateOf(false) }
     val use = { target: ChosenTarget -> model.use(target); search = null }
+    // The button can be far down a page that is about to be another target's.
+    val jump = Jump(model.target.host, model.defaults.presets) { target -> use(target); scope.launch { opened.scroll.animateScrollTo(0) } }
+    LaunchedEffect(model.target) { if (model.live) model.lookups.loadAbove(model.target) }
     BackHandler(search != null) { search = null }
     PullToRefreshBox(refreshing, { scope.launch { refreshing = true; try { model.reload() } finally { refreshing = false } } }, Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         Box(Modifier.fillMaxSize().verticalScroll(opened.scroll), Alignment.TopCenter) {
@@ -72,7 +77,9 @@ private fun Dashboard(model: AppModel, opened: Opened, settings: () -> Unit) {
                 TargetField(model, search, { search = it }, use)
                 Box {
                     val picking = search
-                    Column(if (picking == null) Modifier else Modifier.alpha(0.25f).heightIn(min = 700.dp).semantics { hideFromAccessibility() }, Arrangement.spacedBy(14.dp)) { Contents(model, opened) }
+                    Column(if (picking == null) Modifier else Modifier.alpha(0.25f).heightIn(min = 700.dp).semantics { hideFromAccessibility() }, Arrangement.spacedBy(14.dp)) {
+                        CompositionLocalProvider(LocalJump provides jump) { Contents(model, opened) }
+                    }
                     if (picking != null) {
                         // A tap beside the list is a way out, as Cancel is.
                         Box(Modifier.matchParentSize().clickable(remember { MutableInteractionSource() }, null) { search = null })
@@ -92,6 +99,7 @@ private fun Dashboard(model: AppModel, opened: Opened, settings: () -> Unit) {
 private fun Contents(model: AppModel, opened: Opened) {
     val p = LocalPalette.current
     val s = model.snapshot
+    AboveButton(model, s.target)
     Choice(TargetView.entries, model.view, TargetView::label, role = Role.Tab) { model.view = it }
     when (model.view) {
         TargetView.CONNECTION -> {

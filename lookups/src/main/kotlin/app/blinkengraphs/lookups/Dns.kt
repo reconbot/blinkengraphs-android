@@ -231,6 +231,15 @@ sealed interface Zone {
             }
             return Missing
         }
+
+        /** The domain a subdomain is in, also where the subdomain is a zone of its own. Null when unanswered too. */
+        suspend fun above(host: String, ask: Ask): String? =
+            (find(startAbove(host) ?: return null, ask) as? Found)?.zone?.takeUnless(::isRegistryEnding)
+
+        /** Whether there can be a domain above it, told without asking. */
+        fun canHaveAbove(host: String) = startAbove(host) != null
+
+        private fun startAbove(host: String) = namesAbove(host).getOrNull(1)?.takeUnless(::isRegistryEnding)
     }
 }
 

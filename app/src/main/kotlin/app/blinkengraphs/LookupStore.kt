@@ -117,6 +117,10 @@ class LookupStore(private val scope: CoroutineScope) {
             }
     }
 
+    /** The domain a subdomain is in. [domain] is null while asking, and when there is none. */
+    data class Above(val host: String, val domain: String? = null, val isAsking: Boolean = true)
+
+    var above by mutableStateOf<Above?>(null)
     var address by mutableStateOf<Address?>(null)
     var domain by mutableStateOf<Domain?>(null)
     var email by mutableStateOf<Email?>(null)
@@ -126,13 +130,23 @@ class LookupStore(private val scope: CoroutineScope) {
     /** What each of the above is of, and the work still filling it in. */
     private val jobs = mutableMapOf<View, Pair<String, Job>>()
     private enum class View(/** The app's view that shows it. */ val shownIn: TargetView) {
-        ADDRESS(TargetView.CONNECTION), DOMAIN(TargetView.DOMAIN), EMAIL(TargetView.EMAIL), PLACE(TargetView.DOMAIN), MAIL(TargetView.EMAIL)
+        ABOVE(TargetView.CONNECTION), ADDRESS(TargetView.CONNECTION), DOMAIN(TargetView.DOMAIN), EMAIL(TargetView.EMAIL), PLACE(TargetView.DOMAIN), MAIL(TargetView.EMAIL)
     }
 
     /** Starts [work] unless [key] was already asked for. What it finds for a target since left is dropped, since it is cancelled. */
     private fun start(view: View, host: String, again: Boolean, key: String = host, work: suspend CoroutineScope.() -> Unit): Job {
         jobs[view]?.let { (last, job) -> if (last == key && !again) return job; job.cancel() }
         return scope.launch(LookupLog.about(view.shownIn.label, host), block = work).also { jobs[view] = key to it }
+    }
+
+    /** Null where there is nothing to ask. */
+    fun loadAbove(target: ChosenTarget, again: Boolean = false): Job? {
+        val host = name(target)?.takeIf(Zone::canHaveAbove) ?: return null
+        return start(View.ABOVE, host, again) {
+            // Asked again, the last answer stays up meanwhile, so nothing on screen moves.
+            if (above?.host != host) above = Above(host)
+            above = Above(host, Zone.above(host, LookupSockets.ask), isAsking = false)
+        }
     }
 
     fun loadAddress(host: String, isPreset: Boolean, again: Boolean = false) = start(View.ADDRESS, host, again) {

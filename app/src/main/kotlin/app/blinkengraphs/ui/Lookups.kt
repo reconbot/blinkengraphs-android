@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
@@ -142,7 +143,7 @@ private fun CertificateCard(reading: CertificateReading?, host: String, port: In
                 Certificate.Fault.WRONG_NAME -> if (lenient) Triple(Level.UNKNOWN, "For another name", "Usual for an address: certificates are mostly for names") else Triple(Level.BAD, "For another name", "Browsers warn that it isn't for $host")
             }
             CheckRow(level, title, detail, figure(reading.ms))
-            FactRow("For", c.subject)
+            FactRow("For", c.subject, jumps = true)
             c.issuer?.let { FactRow("Issued by", it) }
             FactRow("Expires", day(c.expires))
         }
@@ -169,7 +170,7 @@ private fun PlaceView(model: AppModel, target: ChosenTarget, now: Instant) {
                     FactRow("Addresses", "${o.owner.first} to ${o.owner.last}")
                 }
             }
-            place?.reverse?.let { FactRow("Reverse name", it.ifEmpty { "None" }, copies = it.isNotEmpty()) }
+            place?.reverse?.let { FactRow("Reverse name", it.ifEmpty { "None" }, copies = it.isNotEmpty(), jumps = true) }
         }
     }
     CertificateCard(place?.certificate, target.host, LookupStore.webPort(target), lenient = true, now)
@@ -238,7 +239,12 @@ private val BuiltWith.Tool.shown get() = (if (sure) "" else "Probably ") + listO
 private fun BuiltWithCard(reading: PageReading?, host: String) {
     var open by remember(host) { mutableStateOf(emptySet<BuiltWith.Kind>()) }
     val last = (reading as? PageReading.Read)?.host
-    Card("Built with", LocalPalette.current.section("upload"), { if (last != null && last != host) Words(last, Type.SMALL, LocalPalette.current.weak, lines = 1, overflow = TextOverflow.MiddleEllipsis) }) {
+    Card("Built with", LocalPalette.current.section("upload"), {
+        if (last != null && last != host) {
+            Words(last, Type.SMALL, LocalPalette.current.weak, Modifier.weight(1f, fill = false), lines = 1, overflow = TextOverflow.MiddleEllipsis)
+            JumpButton(last)
+        }
+    }) {
         when (reading) {
             null -> Waiting()
             PageReading.Unanswered -> Waiting("Its front page couldn't be read over HTTPS.")
@@ -388,11 +394,14 @@ private fun NamesCard(reading: Read<CertificateNames>?, now: Instant) {
                 names.take(most).forEachIndexed { i, n ->
                     if (i > 0) Line()
                     val shown = n.name.printable(300)
-                    Copies(shown, Modifier.fillMaxWidth()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Words(shown, weight = FontWeight.Medium, anywhere = true)
-                            Note(listOf(n.organization.ifEmpty { n.issuer }.printable(100, lines = 1), "${if (n.isOnlySeen) "seen" else if (n.isOver(now)) "expired" else "expires"} ${day(n.ends)}").filter { it.isNotEmpty() }.joinToString())
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Copies(shown, Modifier.weight(1f)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Words(shown, weight = FontWeight.Medium, anywhere = true)
+                                Note(listOf(n.organization.ifEmpty { n.issuer }.printable(100, lines = 1), "${if (n.isOnlySeen) "seen" else if (n.isOver(now)) "expired" else "expires"} ${day(n.ends)}").filter { it.isNotEmpty() }.joinToString())
+                            }
                         }
+                        JumpButton(n.name)
                     }
                 }
                 ShowMore(step, names.size - most) { most += step }

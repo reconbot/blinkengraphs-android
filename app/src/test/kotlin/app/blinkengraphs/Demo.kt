@@ -129,6 +129,7 @@ enum class Demo(val target: String) {
             else LookupStore.Address(Forward(listOf(target, "edge.example.net"), listOf("192.0.2.10", "192.0.2.11", "2001:db8::10"), 300), mapOf("192.0.2.10" to "edge-10.example.net", "192.0.2.11" to ""), OwnerReading.Found(owner))
         model.addresses = setOf("192.0.2.10", "2001:db8::10")
         if (this == WIFI) model.speed.state = SpeedTest.State.Done(SpeedTest.Result(SpeedGrade(412.0, model.defaults.speed.hdMbps, model.defaults.speed.uhdMbps), 38.4, NOW - 200, on.key, on.name, 3.0 to 9.0))
+        if (target == "shop.example.com") model.lookups.above = LookupStore.Above(target, "example.com", isAsking = false)
         if (this == DOMAIN) lookups(model)
         return model
     }
