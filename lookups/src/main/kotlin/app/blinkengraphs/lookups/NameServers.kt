@@ -1,5 +1,7 @@
 package app.blinkengraphs.lookups
 
+import app.blinkengraphs.core.IpAddress
+
 /** What one of a domain's name servers said when asked directly for the zone's SOA record. */
 data class NameServerReading(val host: String, val outcome: Outcome) {
     sealed interface Outcome {
@@ -61,10 +63,34 @@ data class Spread(val resolver: PublicResolver, val outcome: Outcome) {
         val type: RecordType, val resolver: List<String>, val servers: List<String>,
         /** Seconds the resolver may keep its copy; null when it has none. */
         val ttl: Long?,
-    )
+    ) {
+        /** Only the values one side has and the other lacks: a site can have dozens in common. */
+        val told: String get() {
+            val extra = (resolver.toSet() - servers.toSet()).sorted()
+            val missing = (servers.toSet() - resolver.toSet()).sorted()
+            val says = when {
+                resolver.isEmpty() -> "says nothing, the name servers say ${missing.listed(2)}"
+                servers.isEmpty() -> "says ${extra.listed(2)}, the name servers say nothing"
+                missing.isEmpty() -> "also says ${extra.listed(2)}"
+                extra.isEmpty() -> "leaves out ${missing.listed(2)}"
+                else -> "says ${extra.listed(2)}, the name servers say ${missing.listed(2)}"
+            }
+            return "$type: $says${ttl?.let { ". It may keep that for $it s" }.orEmpty()}"
+        }
+
+        /** A large network gives each question a few of a site's addresses, all in the same networks: a /24 or a /48, about the smallest the internet routes. */
+        internal val isPool: Boolean get() {
+            if (type != RecordType.A && type != RecordType.AAAA || resolver.size < 2 || servers.size < 2) return false
+            fun networks(addresses: List<String>) = addresses.map { a -> IpAddress.parse(a)?.let { it.take(if (it.size == 4) 3 else 6) } }.toSet()
+            val theirs = networks(resolver)
+            return null !in theirs && theirs == networks(servers)
+        }
+    }
 
     sealed interface Outcome {
         data object Same : Outcome
+        /** [Same] but for A or AAAA sets that are each a few addresses of one large pool. */
+        data object Pool : Outcome
         data class Different(val list: List<Difference>) : Outcome
         data object Unanswered : Outcome
     }
@@ -83,8 +109,13 @@ data class Spread(val resolver: PublicResolver, val outcome: Outcome) {
                     exchange(resolver.address, Question(name, type, recursive = true))?.takeIf { it.isAnswer }?.let { Triple(type, own, it) }
                 }
                 // An alias is answered with for every type, so it would be told of four times.
-                val differences = replies.mapNotNull { (type, own, theirs) -> difference(name, type, own, theirs) }.distinctBy { it.resolver to it.servers }
-                Spread(resolver, if (replies.isEmpty()) Outcome.Unanswered else if (differences.isEmpty()) Outcome.Same else Outcome.Different(differences))
+                val (pools, differences) = replies.mapNotNull { (type, own, theirs) -> difference(name, type, own, theirs) }.distinctBy { it.resolver to it.servers }.partition { it.isPool }
+                Spread(resolver, when {
+                    replies.isEmpty() -> Outcome.Unanswered
+                    differences.isNotEmpty() -> Outcome.Different(differences)
+                    pools.isNotEmpty() -> Outcome.Pool
+                    else -> Outcome.Same
+                })
             }
         }
 

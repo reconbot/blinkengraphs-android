@@ -201,11 +201,21 @@ class LookupsVectorTest {
         Spread.read(c["host"].string!!, c["servers"].strings, exchange(c) { it.type.name })?.map { s ->
             when (val o = s.outcome) {
                 Spread.Outcome.Same -> obj("resolver" to s.resolver.name, "outcome" to "same")
+                Spread.Outcome.Pool -> obj("resolver" to s.resolver.name, "outcome" to "pool")
                 Spread.Outcome.Unanswered -> obj("resolver" to s.resolver.name, "outcome" to "unanswered")
                 is Spread.Outcome.Different -> obj("resolver" to s.resolver.name, "outcome" to "different",
                     "differences" to o.list.map { obj("type" to it.type.name, "resolver" to it.resolver.sorted(), "servers" to it.servers.sorted(), "ttl" to it.ttl) })
             }
         }
+    }
+
+    @Test fun aDifferenceIsToldShort() {
+        fun told(resolver: List<String>, servers: List<String>, ttl: Long? = null) = Spread.Difference(RecordType.A, resolver, servers, ttl).told
+        assertEquals("A: says 1, 2 and 2 more, the name servers say 9. It may keep that for 60 s", told(listOf("4", "3", "2", "1", "same"), listOf("9", "same"), 60))
+        assertEquals("A: also says 2", told(listOf("1", "2"), listOf("1")))
+        assertEquals("A: leaves out 2", told(listOf("1"), listOf("1", "2")))
+        assertEquals("A: says nothing, the name servers say 1", told(emptyList(), listOf("1")))
+        assertEquals("A: says 1, the name servers say nothing", told(listOf("1"), emptyList()))
     }
 
     @Test fun dnssec() = Spec.check("dnssec") { c ->
