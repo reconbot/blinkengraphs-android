@@ -323,11 +323,9 @@ private fun SpreadCard(readings: List<Spread>?) = Card("Public resolvers", Local
     if (readings.isEmpty()) return@Card Waiting("The name servers didn't answer, so there is nothing to compare with.")
     for (r in readings) when (val o = r.outcome) {
         Spread.Outcome.Same -> CheckRow(Level.FINE, r.resolver.name, "Same as the name servers")
+        Spread.Outcome.Pool -> CheckRow(Level.FINE, r.resolver.name, "Other addresses, from the same pool as the name servers'")
         Spread.Outcome.Unanswered -> CheckRow(Level.UNKNOWN, r.resolver.name, "No answer")
-        is Spread.Outcome.Different -> o.list.joinToString("\n") { d ->
-            fun list(values: List<String>) = if (values.isEmpty()) "nothing" else values.sorted().listed()
-            "${d.type}: says ${list(d.resolver)}, the name servers say ${list(d.servers)}${d.ttl?.let { ". It may keep that for $it s" }.orEmpty()}"
-        }.let { CheckRow(Level.UNKNOWN, r.resolver.name, it, copies = it) }
+        is Spread.Outcome.Different -> o.list.joinToString("\n") { it.told }.let { CheckRow(Level.UNKNOWN, r.resolver.name, it, copies = it) }
     }
     if (readings.any { it.outcome is Spread.Outcome.Different }) Note("After a change, old answers last until they expire. Some sites answer each place differently on purpose.")
 }

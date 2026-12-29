@@ -163,7 +163,7 @@ enum class Demo(val target: String) {
             CertificateReading.Found(Certificate("shop.example.com", "Example CA R3", at.minusSeconds(40 * 86400), at.plusSeconds(50 * 86400), null), 42.0),
             listOf(row(RecordType.CNAME, Record.Value.Host("edge.example.net")), row(RecordType.A, Record.Value.Address("192.0.2.10"))),
             Dnssec.SIGNED,
-            listOf(Spread(PublicResolver("Cloudflare", "1.1.1.1"), Spread.Outcome.Same), Spread(PublicResolver("Google", "8.8.8.8"), Spread.Outcome.Different(listOf(Spread.Difference(RecordType.A, listOf("192.0.2.77"), listOf("192.0.2.10"), 240))))),
+            listOf(Spread(PublicResolver("Cloudflare", "1.1.1.1"), Spread.Outcome.Pool), Spread(PublicResolver("Google", "8.8.8.8"), Spread.Outcome.Different(listOf(Spread.Difference(RecordType.AAAA, (1..8).map { "2001:db8:a:${it}00::10" }, (1..8).map { "2001:db8:b:${it}00::10" }, 240))))),
             listOf("192.0.2.10", "2001:db8::10"), OwnerReading.Found(owner), WebHost(Party("Example CDN", "server: example-edge"), Party("Example Hosting", "edge.example.net", sure = false)),
             MailRoute.Servers(mx), MailHost(null, Party("Example Mail", mx[0].host), listOf("Example Newsletter")),
             PageReading.Read(BuiltWith(listOf(

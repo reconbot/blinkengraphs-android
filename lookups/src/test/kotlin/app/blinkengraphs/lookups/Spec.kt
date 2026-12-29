@@ -84,7 +84,9 @@ private fun reply(q: Question, j: JsonElement): DnsReply {
     m[3] = ((if (j["authentic"].bool == true) 0x20 else 0) or j["code"].int!!).toByte()
     m[7] = records.size.toByte()
     return DnsReply.of(records.fold(m) { all, r ->
-        val v = r["value"].string!!.toByteArray()
-        all + byteArrayOf(0xC0.toByte(), 12, 0, RecordType.valueOf(r["type"].string!!).code.toByte(), 0, 1, 0, 0, 0, r["ttl"].int!!.toByte(), 0, (v.size + 1).toByte(), v.size.toByte()) + v
+        val type = RecordType.valueOf(r["type"].string!!)
+        val text = r["value"].string!!
+        val data = if (type == RecordType.A || type == RecordType.AAAA) IpAddress.parse(text)!! else text.toByteArray().let { byteArrayOf(it.size.toByte()) + it }
+        all + byteArrayOf(0xC0.toByte(), 12, 0, type.code.toByte(), 0, 1, 0, 0, 0, r["ttl"].int!!.toByte(), 0, data.size.toByte()) + data
     }, 7)!!
 }
