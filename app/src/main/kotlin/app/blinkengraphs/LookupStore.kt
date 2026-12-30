@@ -141,7 +141,7 @@ class LookupStore(private val scope: CoroutineScope) {
 
     /** Null where there is nothing to ask. */
     fun loadAbove(target: ChosenTarget, again: Boolean = false): Job? {
-        val host = name(target)?.takeIf(Zone::canHaveAbove) ?: return null
+        val host = name(target)?.takeIf { !target.isPreset && Zone.canHaveAbove(it) } ?: return null
         return start(View.ABOVE, host, again) {
             // Asked again, the last answer stays up meanwhile, so nothing on screen moves.
             if (above?.host != host) above = Above(host)

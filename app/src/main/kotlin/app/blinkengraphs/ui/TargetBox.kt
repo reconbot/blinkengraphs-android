@@ -138,7 +138,7 @@ fun JumpButton(host: String) {
 fun AboveButton(model: AppModel, target: ChosenTarget) {
     val p = LocalPalette.current
     val jump = LocalJump.current ?: return
-    val host = LookupStore.name(target)?.takeIf(Zone::canHaveAbove) ?: return
+    val host = LookupStore.name(target)?.takeIf { !target.isPreset && Zone.canHaveAbove(it) } ?: return
     val above = model.lookups.above?.takeIf { it.host == host }
     val to = above?.domain?.let { ChosenTarget.hostname(it, jump.presets) }
     // Its room is held while asking, so the page doesn't move when the answer comes.
