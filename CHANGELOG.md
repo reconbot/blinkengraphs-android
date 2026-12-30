@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.4.0](https://github.com/reconbot/blinkengraphs-android/compare/v0.3.0...v0.4.0) (2026-12-30)
+
+
+### Features
+
+* a certificate name, a server or a subdomain's domain can be made the target ([#15](https://github.com/reconbot/blinkengraphs-android/issues/15)) ([3d2a419](https://github.com/reconbot/blinkengraphs-android/commit/3d2a4192c1c23011d0de7cebeb8a1c4b687c4cca))
+
+
+### Bug Fixes
+
+* Cloudflare and Google are checked by name, so Domain works for them ([#16](https://github.com/reconbot/blinkengraphs-android/issues/16)) ([115b77b](https://github.com/reconbot/blinkengraphs-android/commit/115b77b67597646c3ced738d652c4188e4e860f7))
+* public resolvers don't call one address pool different ([#13](https://github.com/reconbot/blinkengraphs-android/issues/13)) ([fff1134](https://github.com/reconbot/blinkengraphs-android/commit/fff113425a2c9c1b179d22ebb6fe82fc5a1560b4))
+
 ## [0.3.0](https://github.com/reconbot/blinkengraphs-android/compare/v0.2.0...v0.3.0) (2026-12-28)
 
 
