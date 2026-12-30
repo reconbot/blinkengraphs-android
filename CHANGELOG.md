@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/reconbot/blinkengraphs-android/compare/v0.4.0...v0.5.0) (2026-12-30)
+
+
+### Features
+
+* the debug report says when Android ended the app for its memory ([#18](https://github.com/reconbot/blinkengraphs-android/issues/18)) ([d66a7ae](https://github.com/reconbot/blinkengraphs-android/commit/d66a7ae6d017a0f5982d515bd18740acec24f58b))
+
 ## [0.4.0](https://github.com/reconbot/blinkengraphs-android/compare/v0.3.0...v0.4.0) (2026-12-30)
 
 
