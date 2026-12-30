@@ -20,7 +20,7 @@ blinkengraphs tests your network by sending small requests while it is open on t
 
 To name your internet provider, the app looks up the network number that comes with your public IP address. It knows the common ones. For any other, it asks IANA (data.iana.org) which registry holds the number, and that registry (AFRINIC, APNIC, ARIN, LACNIC or RIPE NCC) whose it is.
 
-You choose the host to check in the box at the top. The app sends it pings, web requests, DNS lookups and, if you give a port, a connection to that port. If you paste a link, only its host and port are used; the rest is dropped. Until you choose another, the host is Cloudflare. The app also offers your router and Google. Google gets DNS lookups from this app only if you pick it, or when you open Domain.
+You choose the host to check in the box at the top. The app sends it pings, web requests, DNS lookups and, if you give a port, a connection to that port. If you paste a link, only its host and port are used; the rest is dropped. Until you choose another, the host is Cloudflare's one.one.one.one. The app also offers your router and Google's dns.google. Google gets DNS lookups from this app only if you pick it, or when you open Domain.
 
 When you check a host of your own, IANA (data.iana.org) is asked which regional registry holds its address, and that registry (AFRINIC, APNIC, ARIN, LACNIC or RIPE NCC) is asked who runs it. For Cloudflare and Google this happens only when you open Domain.
 

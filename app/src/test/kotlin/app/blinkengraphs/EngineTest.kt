@@ -72,7 +72,8 @@ class EngineTest {
 
     @Test fun `IPv6 isn't sent on a network without it`() {
         val wire = FakeWire()
-        val (_, s) = watch("Cloudflare", wire) { s -> s.notSent.any { it.key.family == IpVersion.IP6 } && s.stats.any { it.value.rttMs != null } }
+        // By address: a name has no IPv6 address to refuse where the system's resolver leaves it out.
+        val (_, s) = watch("1.1.1.1", wire) { s -> s.notSent.any { it.key.family == IpVersion.IP6 } && s.stats.any { it.value.rttMs != null } }
         assertTrue(s.notSent.filter { it.key.family == IpVersion.IP6 }.values.all { it == NotSent.UNREACHABLE })
         assertFalse(wire.sent.any { ':' in it })
     }

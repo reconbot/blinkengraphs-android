@@ -125,9 +125,10 @@ enum class Demo(val target: String) {
         model.names = mapOf("192.168.1.1" to "router.lan", "203.0.113.9" to "ae2.cr1.example.net", "198.51.100.17" to "peer.ix.example.net", "2001:db8:ff::1" to "lo0.bras1.example.net")
         if (this in setOf(WIFI, ISP_LOSS, TARGET_DOWN, DOMAIN)) { model.provider = "Example Fiber"; model.wifiName = "Example Wi-Fi" }
         if (this == CELLULAR) model.provider = "Example Mobile"
-        if (trace.isNotEmpty() && !model.target.isLocal) model.lookups.address = if (model.target.isPreset) LookupStore.Address(Forward(listOf("1.1.1.1"), emptyList(), null), mapOf("1.1.1.1" to "one.one.one.one"))
+        if (trace.isNotEmpty() && !model.target.isLocal) model.lookups.address = if (model.target.isPreset) LookupStore.Address(Forward(listOf("one.one.one.one"), listOf("1.1.1.1", "1.0.0.1", "2606:4700:4700::1111", "2606:4700:4700::1001"), 300),
+            listOf("1.1.1.1", "1.0.0.1", "2606:4700:4700::1111", "2606:4700:4700::1001").associateWith { "one.one.one.one" })
             else LookupStore.Address(Forward(listOf(target, "edge.example.net"), listOf("192.0.2.10", "192.0.2.11", "2001:db8::10"), 300), mapOf("192.0.2.10" to "edge-10.example.net", "192.0.2.11" to ""), OwnerReading.Found(owner))
-        model.addresses = setOf("192.0.2.10", "2001:db8::10")
+        model.addresses = if (model.target.isPreset) setOf("1.1.1.1", "2606:4700:4700::1111") else setOf("192.0.2.10", "2001:db8::10")
         if (this == WIFI) model.speed.state = SpeedTest.State.Done(SpeedTest.Result(SpeedGrade(412.0, model.defaults.speed.hdMbps, model.defaults.speed.uhdMbps), 38.4, NOW - 200, on.key, on.name, 3.0 to 9.0))
         if (target == "shop.example.com") model.lookups.above = LookupStore.Above(target, "example.com", isAsking = false)
         if (this == DOMAIN) lookups(model)
