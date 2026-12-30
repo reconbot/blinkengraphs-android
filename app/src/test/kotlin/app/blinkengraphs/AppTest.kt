@@ -1,5 +1,9 @@
 package app.blinkengraphs
 
+import android.app.ActivityManager
+import android.app.ActivityManager.RunningAppProcessInfo
+import android.app.Application
+import android.app.ApplicationExitInfo
 import androidx.test.core.app.ApplicationProvider
 import app.blinkengraphs.core.ChosenTarget
 import app.blinkengraphs.core.IpVersion
@@ -27,7 +31,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowActivityManager
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -58,6 +64,19 @@ class AppTest {
         val hidden = model.report(redact = true)
         for (s in secrets) { assertTrue(s, s in open); assertTrue(s, s !in hidden) }
         assertTrue("shop.example.com" in hidden)
+    }
+
+    @Test fun `a report says the app was ended for memory only when it was on screen`() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val endings = shadowOf(context.getSystemService(ActivityManager::class.java))
+        fun ended(reason: Int, importance: Int, at: Long) = endings.addApplicationExitInfo(
+            ShadowActivityManager.ApplicationExitInfoBuilder.newBuilder().setReason(reason).setImportance(importance).setTimestamp(at).build(),
+        )
+        ended(ApplicationExitInfo.REASON_LOW_MEMORY, RunningAppProcessInfo.IMPORTANCE_CACHED, 1_000)
+        ended(ApplicationExitInfo.REASON_USER_REQUESTED, RunningAppProcessInfo.IMPORTANCE_FOREGROUND, 2_000)
+        assertFalse("== ended" in model().report(redact = false))
+        ended(ApplicationExitInfo.REASON_LOW_MEMORY, RunningAppProcessInfo.IMPORTANCE_FOREGROUND, 3_000)
+        assertTrue("\n== ended 1970-01-01T00:00:03Z: for memory, while on screen\n" in model().report(redact = false))
     }
 
     @Test fun `a report holds what each view shows, its requests and their replies`() {
