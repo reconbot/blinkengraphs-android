@@ -84,7 +84,7 @@ class Defaults(defaults: JsonElement, checkUp: JsonElement) {
     val lightTheme = defaults["theme"]["light"].string!!
     val darkTheme = defaults["theme"]["dark"].string!!
 
-    val presets: List<Preset> = checkUp["presets"].items.map { Preset(it["name"].string!!, it["ip4"].string, it["ip6"].string, it["host"].string) }
+    val presets: List<Preset> = checkUp["presets"].items.map { Preset(it["name"].string!!, it["host"].string!!, it["ip4"].string, it["ip6"].string) }
     val intervalsMs = checkUp["options"]["intervals_ms"].items.mapNotNull { it.int }
     val recentTargets = checkUp["recent_targets"].int!!
     val graphWindowS = checkUp["graph_window_s"].double!!

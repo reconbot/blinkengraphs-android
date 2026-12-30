@@ -1,9 +1,8 @@
 package app.blinkengraphs.core
 
 /** A target the app comes with (spec `check-up.json`). */
-data class Preset(val name: String, val ip4: String?, val ip6: String?, private val named: String?) {
-    val host: String get() = named ?: ip4!!
-    fun isHost(host: String) = host == this.host || host == ip6
+data class Preset(val name: String, val host: String, val ip4: String?, val ip6: String?) {
+    fun isHost(host: String) = host == this.host || host == ip4 || host == ip6
 }
 
 /** The one host the app measures (spec rules/target.md): what the person typed, reduced to a host and, where they gave one, a port. */
@@ -16,7 +15,7 @@ data class ChosenTarget(
     val web: Probe.Scheme? = null,
     private val presets: List<Preset> = emptyList(),
 ) {
-    /** The preset whose name this has: at either of its addresses, whatever the port. */
+    /** The preset whose name this has: by its host or either of its addresses, whatever the port. */
     private val known: Preset? get() = presets.firstOrNull { it.isHost(host) }
     val isPreset: Boolean get() = port == null && web == null && presets.any { it.host == host }
 
@@ -46,7 +45,6 @@ data class ChosenTarget(
     fun host(version: IpVersion): String? = when {
         isGateway -> host.takeIf { version == IpVersion.IP4 }
         isName || IpVersion.of(host) == version -> host
-        version == IpVersion.IP6 -> known?.ip6
         else -> null
     }
 
