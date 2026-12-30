@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated: December 28, 2026
+Last updated: December 30, 2026
 
 This policy covers the blinkengraphs app for Android, made by reconbot (https://github.com/reconbot).
 
