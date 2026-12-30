@@ -7,6 +7,7 @@ import android.app.ApplicationExitInfo
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.system.OsConstants
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -291,11 +292,22 @@ class AppModel(private val context: Context, /** False for demo data, which stan
         "Gateway" to (link.gateway ?: "—"), if (link.metered) "Metered" to "yes" else null, if (lanAllowed()) null else "Local network" to "not allowed",
     )
 
+    private val ApplicationExitInfo.isFault get() = endedForMemory || reason in setOf(
+        ApplicationExitInfo.REASON_CRASH, ApplicationExitInfo.REASON_CRASH_NATIVE, ApplicationExitInfo.REASON_ANR, ApplicationExitInfo.REASON_INITIALIZATION_FAILURE,
+    )
+
+    /**
+     * Only on screen: ending an app nobody sees to free memory is how Android works. A device that can't tell memory was why says
+     * SIGKILL instead (https://developer.android.com/reference/android/app/ActivityManager#isLowMemoryKillReportSupported()).
+     */
+    private val ApplicationExitInfo.endedForMemory get() = importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE &&
+        (reason == ApplicationExitInfo.REASON_LOW_MEMORY ||
+            reason == ApplicationExitInfo.REASON_SIGNALED && status == OsConstants.SIGKILL && !ActivityManager.isLowMemoryKillReportSupported())
+
     private fun exits(): String {
-        val faults = setOf(ApplicationExitInfo.REASON_CRASH, ApplicationExitInfo.REASON_CRASH_NATIVE, ApplicationExitInfo.REASON_ANR, ApplicationExitInfo.REASON_INITIALIZATION_FAILURE)
-        val exits = context.getSystemService(ActivityManager::class.java)?.getHistoricalProcessExitReasons(null, 0, 20).orEmpty().filter { it.reason in faults }.take(5)
+        val exits = context.getSystemService(ActivityManager::class.java)?.getHistoricalProcessExitReasons(null, 0, 20).orEmpty().filter { it.isFault }.take(5)
         val crash = File(context.filesDir, CRASH_FILE).takeIf { it.exists() }?.readText()
-        return exits.joinToString("") { "\n== ended ${DateTimeFormatter.ISO_INSTANT.format(Instant.ofEpochMilli(it.timestamp))}: ${it.description ?: "reason ${it.reason}"}\n" } +
+        return exits.joinToString("") { "\n== ended ${DateTimeFormatter.ISO_INSTANT.format(Instant.ofEpochMilli(it.timestamp))}: ${if (it.endedForMemory) "for memory, while on screen" else it.description ?: "reason ${it.reason}"}\n" } +
             (crash?.let { "\n== last crash\n$it" } ?: "")
     }
 
