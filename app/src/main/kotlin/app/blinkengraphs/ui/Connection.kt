@@ -329,14 +329,20 @@ fun ForwardCard(model: AppModel, s: Snapshot) {
         if (forward == null) return@Card Waiting("The lookup went unanswered.")
         if (forward.chain.size > 1) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Note("${forward.chain[0]} is an alias of")
-            for (alias in forward.chain.drop(1).take(MOST_ROWS)) Copies(alias) { Words(alias) }
+            for (alias in forward.chain.drop(1).take(MOST_ROWS)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Copies(alias, Modifier.weight(1f, fill = false)) { Words(alias) }
+                JumpButton(alias)
+            }
         }
         if (addresses.isEmpty()) Waiting("This name has no address.")
         for (a in addresses.take(MOST_ROWS)) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
                 Copies(a) { Words(a, weight = FontWeight.Medium, lines = 1, overflow = TextOverflow.MiddleEllipsis) }
                 val name = found.names[a]
-                if (name.isNullOrEmpty()) Note(if (name == null) "…" else "No reverse name") else Copies(name) { Words(name, Type.SMALL, p.weak, lines = 1, overflow = TextOverflow.MiddleEllipsis) }
+                if (name.isNullOrEmpty()) Note(if (name == null) "…" else "No reverse name") else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Copies(name, Modifier.weight(1f, fill = false)) { Words(name, Type.SMALL, p.weak, lines = 1, overflow = TextOverflow.MiddleEllipsis) }
+                    JumpButton(name)
+                }
             }
             // With one address there is nothing to tell apart.
             if (addresses.size > 1 && a in model.addresses) Words("testing this one", Type.SMALL, p.severity(Severity.OK), weight = FontWeight.Medium)

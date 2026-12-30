@@ -58,6 +58,13 @@ data class ChosenTarget(
 
         fun of(preset: Preset, presets: List<Preset>) = ChosenTarget(preset.host, presets = presets)
 
+        /**
+         * A hostname a lookup found. A stranger wrote it, so it is a target only where it reads as that same host:
+         * not a wildcard, and not `gateway` or a preset's name, which would lead elsewhere.
+         */
+        fun hostname(text: String, presets: List<Preset>): ChosenTarget? =
+            of(text, presets)?.takeIf { '.' in text && it.isName && it == ChosenTarget(text.lowercase().removeSuffix("."), presets = presets) }
+
         /** Reads a name, an address, `host:port` or any link; null when no host is in it. */
         fun of(typed: String, presets: List<Preset>): ChosenTarget? {
             val text = typed.trim()

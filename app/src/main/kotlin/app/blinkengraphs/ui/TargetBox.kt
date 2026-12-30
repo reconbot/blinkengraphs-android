@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,6 +34,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -42,8 +45,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import app.blinkengraphs.AppModel
+import app.blinkengraphs.LookupStore
 import app.blinkengraphs.core.Check
 import app.blinkengraphs.core.ChosenTarget
 import app.blinkengraphs.core.IpVersion
@@ -53,6 +58,7 @@ import app.blinkengraphs.core.Probe
 import app.blinkengraphs.core.Severity
 import app.blinkengraphs.core.Snapshot
 import app.blinkengraphs.core.TargetOptions
+import app.blinkengraphs.lookups.Zone
 
 /** What is being typed while the person picks another target; [offered] filters nothing until it is changed. */
 class TargetSearch(private val offered: String) {
@@ -108,6 +114,43 @@ fun TargetField(model: AppModel, search: TargetSearch?, change: (TargetSearch?) 
 @Composable
 fun Tap(icon: androidx.compose.ui.graphics.vector.ImageVector, says: String, press: () -> Unit) =
     Box(Modifier.size(48.dp).clickable(onClick = press), Alignment.Center) { Symbol(icon, LocalPalette.current.weak, says = says) }
+
+/** Leaves the target, at [from], for a host the app found. */
+class Jump(val from: String, val presets: List<Preset>, val go: (ChosenTarget) -> Unit)
+
+val LocalJump = staticCompositionLocalOf<Jump?> { null }
+
+/** Makes a hostname the target. Draws nothing for text that names no other host. */
+@Composable
+fun JumpButton(host: String) {
+    val jump = LocalJump.current ?: return
+    val target = remember(host) { ChosenTarget.hostname(host, jump.presets) }?.takeIf { it.host != jump.from } ?: return
+    // Room for a finger without a taller row.
+    Box(Modifier.layout { measurable, _ ->
+        val button = measurable.measure(Constraints.fixed(48.dp.roundToPx(), 48.dp.roundToPx()))
+        val (width, height) = 28.dp.roundToPx() to 20.dp.roundToPx()
+        layout(width, height) { button.place((width - button.width) / 2, (height - button.height) / 2) }
+    }.clickable(role = Role.Button) { jump.go(target) }, Alignment.Center) { Symbol(Symbols.go, LocalPalette.current.section("network"), says = "Check ${target.host}") }
+}
+
+/** From a subdomain to its domain, under the target box in every view. */
+@Composable
+fun AboveButton(model: AppModel, target: ChosenTarget) {
+    val p = LocalPalette.current
+    val jump = LocalJump.current ?: return
+    val host = LookupStore.name(target)?.takeIf { !target.isPreset && Zone.canHaveAbove(it) } ?: return
+    val above = model.lookups.above?.takeIf { it.host == host }
+    val to = above?.domain?.let { ChosenTarget.hostname(it, jump.presets) }
+    // Its room is held while asking, so the page doesn't move when the answer comes.
+    if (to == null) { if (model.live && above?.isAsking != false) Box(Modifier.height(48.dp)); return }
+    Row(
+        Modifier.fillMaxWidth().clickable(onClickLabel = "Leave $host for its domain", role = Role.Button) { jump.go(to) }.height(48.dp).padding(horizontal = 16.dp),
+        Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
+    ) {
+        Symbol(Symbols.up, p.section("network"))
+        Words("Check ${to.host}", weight = FontWeight.Medium, lines = 1, overflow = TextOverflow.MiddleEllipsis)
+    }
+}
 
 /** A preset's mark, so it reads as the app's own and not as something typed. */
 private val ChosenTarget.icon get() = if (isGateway) Symbols.router else if (name == "Cloudflare") Symbols.cloud else Symbols.globe

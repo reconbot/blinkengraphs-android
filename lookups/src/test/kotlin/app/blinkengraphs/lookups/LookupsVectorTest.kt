@@ -20,6 +20,13 @@ class LookupsVectorTest {
         when (val z = Zone.find(c["host"].string!!, ask(c))) { is Zone.Found -> obj("reading" to "zone", "zone" to z.zone); Zone.Missing -> obj("reading" to "missing"); Zone.Unanswered -> obj("reading" to "unanswered") }
     }
 
+    @Test fun domainAbove() = Spec.check("domain-above") { c ->
+        val above = Zone.above(c["host"].string!!, ask(c))
+        // The button's room is held only where one can come.
+        if (above != null) assertTrue(Zone.canHaveAbove(c["host"].string!!))
+        above?.let(::JsonPrimitive) ?: JsonNull
+    }
+
     @Test fun spf() = Spec.check("spf") { c ->
         Spf.read(c["domain"].string!!, ask(c))?.let { s ->
             obj("record" to s.record, "includes" to s.includes, "lookups" to s.lookups, "problems" to s.problems.map(::problem),

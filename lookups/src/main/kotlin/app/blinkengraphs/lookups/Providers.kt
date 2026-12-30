@@ -90,8 +90,14 @@ private fun parties(servers: List<String>, zone: String, own: String, find: (Str
 /** The registered part of a server's name, near enough to show: `co.uk` and its like count as one ending. */
 internal fun owningDomain(host: String): String {
     val labels = host.split('.').filter { it.isNotEmpty() }
-    val long = labels.size > 2 && labels.last().length == 2 && labels[labels.size - 2] in listOf("co", "com", "net", "org", "ac", "gov")
+    val long = labels.size > 2 && isRegistryEnding(labels.takeLast(2).joinToString("."))
     return labels.takeLast(if (long) 3 else 2).joinToString(".")
+}
+
+/** `co.uk` and its like, under which names are registered. */
+internal fun isRegistryEnding(name: String): Boolean {
+    val labels = name.split('.')
+    return labels.size == 2 && labels[1].length == 2 && labels[0] in listOf("co", "com", "net", "org", "ac", "gov")
 }
 
 /** Who answers for the domain's mail. */
